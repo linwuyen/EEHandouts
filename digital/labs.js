@@ -34,7 +34,7 @@ function calibrationLab(root) {
   root.innerHTML = `<section class="viz" data-viz="calib">
 <div class="viz-head"><div><div class="viz-kicker">LAB · 三點分段校正</div><h3>拖動 raw，看它如何變成 V</h3></div></div>
 <p>教學示例三點：−10000 count → −100 V、0 count → 0 V、10000 count → 102 V。正半段與負半段的刻度稍微不同，所以每一筆都要先判斷落在中央點哪一側。</p>
-<div class="viz-controls"><label style="flex-direction:column;align-items:stretch;width:100%">ADC 原始刻度 raw <output data-cal="raw-out" style="font-family:var(--mono);color:var(--ink)">5000 count</output><input type="range" data-cal="raw" min="-10000" max="10000" step="100" value="5000"></label></div>
+<div class="viz-controls"><label style="flex-direction:column;align-items:stretch;width:100%">ADC 原始刻度 raw <output data-cal="raw-out" style="font-family:var(--mono);color:var(--ink)">5000 count</output><input type="range" data-cal="raw" min="-10000" max="10000" step="100" value="5000" aria-label="ADC 原始刻度 raw（count）"></label></div>
 <div class="viz-readout"><div><small>校正後</small><strong data-cal="value">—</strong> V</div><div><small>使用的斜率</small><strong data-cal="gain">—</strong> V/count</div><div><small>落在哪一段</small><strong data-cal="side">—</strong></div></div>
 </section>${calChart.render()}`;
   const slider = root.querySelector('[data-cal="raw"]');
@@ -62,7 +62,7 @@ function powerLab(root) {
   root.innerHTML = `<section class="viz" data-viz="power-lab">
 <div class="viz-head"><div><div class="viz-kicker">LAB · 理想正弦功率</div><h3>拖動波形參數，讓公式變直覺</h3></div></div>
 <p>理想正弦、整週期、無 DC 偏置。所有數字由你的設定計算，不是任何設備的量測。</p>
-<div class="viz-controls">${knobs.map(([k, label, min, max, step, value, unit]) => `<label style="flex-direction:column;align-items:stretch;flex:1 1 180px">${label} <output data-pw="${k}-out" style="font-family:var(--mono);color:var(--ink)">${value} ${unit}</output><input type="range" data-pw="${k}" min="${min}" max="${max}" step="${step}" value="${value}"></label>`).join('')}</div>
+<div class="viz-controls">${knobs.map(([k, label, min, max, step, value, unit]) => `<label style="flex-direction:column;align-items:stretch;flex:1 1 180px">${label} <output data-pw="${k}-out" style="font-family:var(--mono);color:var(--ink)">${value} ${unit}</output><input type="range" data-pw="${k}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}（${unit}）"></label>`).join('')}</div>
 <div class="viz-readout"><div><small>Vrms</small><strong data-pw="vrms">—</strong> V</div><div><small>Irms</small><strong data-pw="irms">—</strong> A</div><div><small>有功功率 P</small><strong data-pw="p">—</strong> W</div><div><small>視在功率 S</small><strong data-pw="s">—</strong> VA</div><div><small>功率因數 PF</small><strong data-pw="pf">—</strong></div></div>
 <p class="viz-note" data-pw="note"></p>
 </section>${pcurve.render()}`;
