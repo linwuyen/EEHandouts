@@ -38,7 +38,7 @@ assert.equal(plan.params.vin,36);assert.equal(plan.params.loadOhm,24);assert.equ
 function fixture(){
  const status={textContent:''},main={inert:false},storage=new Map(),events={},nav=[];
  const document={documentElement:{dataset:{}},getElementById:id=>id==='ee-host-status'?status:null,querySelector:()=>main};
- const ctx={document,URL,console,localStorage:{getItem:k=>storage.get(k)??null},location:{href:'https://example.test/-EEHandouts/workbench/index.html',assign:u=>nav.push(u)},CircuitEvidence:{flush:async()=>({saved:true})}};
+ const ctx={document,URL,console,localStorage:{getItem:k=>storage.get(k)??null},location:{href:'https://example.test/EEHandouts/workbench/index.html',assign:u=>nav.push(u)},CircuitEvidence:{flush:async()=>({saved:true})}};
  ctx.window=ctx;ctx.addEventListener=(n,fn)=>events[n]=fn;vm.createContext(ctx);vm.runInContext(readFileSync('workbench/ee-host.js','utf8'),ctx);
  return {ctx,H:ctx.EEWorkbenchHost,main,storage,events,nav,status};
 }

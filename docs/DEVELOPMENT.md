@@ -7,7 +7,7 @@
 
 ### GitHub Pages（驗證後發布）
 
-正式網站：<https://linwuyen.github.io/-EEHandouts/>。
+正式網站：<https://linwuyen.github.io/EEHandouts/>。
 
 在 **Settings → Pages → Build and deployment → Source** 選擇 **GitHub Actions**，Repository Variable `EEHANDOUTS_ACTIONS_PAGES=true` 啟用後，`.github/workflows/publish-verified.yml` 只會發布**通過 Verify EEHandouts 的 main SHA**。
 
