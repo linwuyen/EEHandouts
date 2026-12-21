@@ -22,6 +22,11 @@
       ['mid-boost-ccm', 'mid-buckboost-ccm'], ['mid-buckboost-ccm', 'mid-flyback-ccm'], ['mid-buckboost-ccm', 'mid-four-switch'],
       ['mid-buck-pwm', 'mid-bipolar'], ['mid-bidirectional', 'mid-quadrants'], ['mid-switching-lc', 'mid-boost-ripple'],
       ['mid-flyback-ccm', 'mid-forward-reset'], ['mid-isolated-types', 'mid-forward-reset']
+    ],
+    digital: [
+      ['dctl-timing', 'dmeas-pipeline'], ['dmeas-accumulate', 'dctl-feedback'], ['dmeas-calibration', 'dctl-feedback'],
+      ['dmeas-branch', 'dctl-feedback'], ['dmeas-power', 'dctl-feedback'], ['dctl-verification', 'dmeas-evidence'],
+      ['dctl-iir', 'dctl-lab-delay'], ['dctl-pi', 'dctl-lab-time']
     ]
   };
   // Upper-volume lessons a middle-volume lesson builds on: [middle lesson, upper chapter, upper lesson].
@@ -50,7 +55,7 @@
     function edges() {
       var list = [];
       D.chapters.forEach(function (c) { for (var i = 1; i < c.lessons.length; i++) list.push([c.lessons[i - 1].id, c.lessons[i].id, 'seq']); });
-      (PREREQ[isMiddle ? 'middle' : 'upper']).forEach(function (p) { list.push([p[0], p[1], 'cross']); });
+      (PREREQ[isMiddle ? 'middle' : D.volume === 'digital' ? 'digital' : 'upper']).forEach(function (p) { list.push([p[0], p[1], 'cross']); });
       return list;
     }
     function related(id, list) {
