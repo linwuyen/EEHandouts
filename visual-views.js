@@ -225,7 +225,7 @@
         return '<a class="adder-row" href="' + href + '"><div><strong>' + e(x.c.front.length > 46 ? x.c.front.slice(0, 46) + '…' : x.c.front) + '</strong><small>' + e(L.KIND_LABELS[x.c.kind]) + '　·　忘記 ' + x.r.lapses + ' 次　·　' + e(x.c.source) + '</small></div><span>回去看 →</span></a>';
       }).join('') + '</div>' : '<p class="muted">還沒有答錯過的卡片。答錯或自評「不會」的卡片會出現在這裡。</p>') + '</section>';
 
-      return '<div class="pd-shell"><div class="page-header"><div class="eyebrow">PROGRESS DASHBOARD</div><h1>學習儀表板</h1><p>這裡的數字全部來自這台瀏覽器的複習紀錄。掌握度依間隔複習階段計算，不是讀過幾頁。</p><a class="btn btn-primary" href="#review">去今日複習 →</a> <a class="btn" href="#map">看知識地圖</a></div>' +
+      return '<div class="pd-shell"><div class="page-header"><div class="eyebrow">PROGRESS DASHBOARD</div><h1>學習儀表板</h1><p>這裡的數字全部來自這台瀏覽器的複習紀錄。掌握度依間隔複習階段計算，不是讀過幾頁。</p><a class="btn btn-primary" href="#review">去今日複習 →</a> <a class="btn" href="#map">看知識地圖</a> <a class="btn" href="./backup.html">備份與還原</a></div>' +
         kpi + '<div class="pd-grid">' + heat + forecast + chapters + weakList + '</div></div>';
     }
 

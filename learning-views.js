@@ -38,7 +38,7 @@
   function create(ctx) {
     var D = ctx.D, e = ctx.e, flat = ctx.flat;
     var isMiddle = D.volume === 'middle', isDigital = D.volume === 'digital';
-    var store = L.createStore(ctx.storage, ctx.progressKey + '.learn');
+    var store = L.createStore(ctx.storage, ctx.progressKey + '.learn', ctx.onSave);
     var cards = L.buildCards(D, ctx.guides, {
       readings: D.readings,
       chapterForPage: function (p) { var c = ctx.chapterForPage(p); return c ? c.id : null; },
@@ -46,10 +46,10 @@
     });
     var byId = {};
     cards.forEach(function (c) { byId[c.id] = c; });
-    var st = { reviewId: null, revealed: false, picked: null, mixed: null, pre: null };
+    var st = { reviewId: null, revealed: false, picked: null, mixed: null, pre: null, reviewSalt: ctx.newSalt() };
     var now = ctx.now || Date.now;
 
-    function meta(k) { if (!store.data.meta[k] || typeof store.data.meta[k] !== 'object') store.data.meta[k] = {}; return store.data.meta[k]; }
+    function meta(k) { var m = store.data.meta; if (!m[k] || typeof m[k] !== 'object') m[k] = {}; return m[k]; }
     function idsWhere(fn) { return cards.filter(fn).map(function (c) { return c.id; }); }
     function lessonCardIds(lessonId) { return idsWhere(function (c) { return c.lesson === lessonId; }); }
     function chapterCardIds(chapterId) { return idsWhere(function (c) { return c.chapter === chapterId; }); }
@@ -67,9 +67,10 @@
       return store.introduce(idsWhere(function (c) { return c.page === p; }), now());
     }
     function quizRecord(chapterId, score, total) {
-      var q = meta('quiz'), prev = q[chapterId];
-      q[chapterId] = { score: score, total: total, best: Math.max(score, prev ? prev.best || 0 : 0), at: now() };
-      store.save();
+      store.update(function () {
+        var q = meta('quiz'), prev = q[chapterId];
+        q[chapterId] = { score: score, total: total, best: Math.max(score, prev ? prev.best || 0 : 0), at: now() };
+      });
     }
 
     function stepStatus(c) {
@@ -138,7 +139,7 @@
     function pretest(c) {
       if (!st.pre || st.pre.chapter !== c.id) {
         var pool = c.lessons.filter(function (l) { return l.quiz; });
-        st.pre = { chapter: c.id, items: L.shuffle(pool, now() % 100000).slice(0, Math.min(3, pool.length)), index: 0, score: 0, answer: null, done: false };
+        st.pre = { chapter: c.id, items: L.shuffle(pool, now() % 100000).slice(0, Math.min(3, pool.length)), index: 0, score: 0, answer: null, done: false, salt: ctx.newSalt() };
       }
       var p = st.pre, n = p.items.length;
       var head = '<div class="quiz-shell" style="--c:' + c.accent + '"><a class="back-link" href="' + ctx.chapterPath(c) + '">← 返回 ' + e(c.title) + '</a>' +
@@ -149,10 +150,7 @@
           '<a class="btn btn-primary" href="' + ctx.lessonPath(c, first) + '">開始讀：' + e(first.title) + ' →</a> <button class="btn" data-action="pre-restart">再試一次</button></div></div>';
       }
       var l = p.items[p.index], item = l.quiz;
-      var choices = item.choices.map(function (v, i) {
-        var cls = p.answer === null ? '' : (i === item.correct ? 'correct' : p.answer === i ? 'wrong' : '');
-        return '<button class="quiz-choice ' + cls + '" data-action="pre-answer" data-index="' + i + '" ' + (p.answer === null ? '' : 'disabled') + '><span class="choice-letter">' + String.fromCharCode(65 + i) + '</span>' + e(v) + '</button>';
-      }).join('');
+      var choices = ctx.choiceButtons('quiz:' + l.id, item, p.answer, 'pre-answer', p.salt);
       return head + '<div class="quiz-meter"><span>第 ' + (p.index + 1) + ' / ' + n + ' 題</span><span>猜對 ' + p.score + '</span></div>' +
         '<div class="panel quiz-card"><div class="quiz-prompt">' + e(item.q) + '</div><div class="quiz-choices">' + choices + '</div>' +
         (p.answer === null ? '' : '<div class="quiz-feedback">' + e(item.reason) + '<br><small class="muted">出自：' + e(l.title) + '</small></div><div class="quiz-next"><button class="btn btn-primary" data-action="pre-next">' + (p.index + 1 < n ? '下一題 →' : '看結果 →') + '</button></div>') +
@@ -188,10 +186,7 @@
         var link = where ? ctx.lessonPath(where.chapter, where.lesson) : card.page ? '#slide/' + card.page : '#home';
         var head = '<div class="review-card-head"><span class="pill">' + e(L.KIND_LABELS[card.kind]) + '</span><span class="pill">' + (rec && rec.reps ? '階段 ' + L.stageOf(rec) + '/' + L.MAX_STAGE : '新卡') + '</span><a class="text-link" href="' + e(link) + '">' + e(card.source) + ' ↗</a></div>';
         if (card.kind === 'quiz') {
-          var choices = card.choices.map(function (v, i) {
-            var cls = st.picked === null ? '' : (i === card.correct ? 'correct' : st.picked === i ? 'wrong' : '');
-            return '<button class="quiz-choice ' + cls + '" data-action="review-pick" data-index="' + i + '" ' + (st.picked === null ? '' : 'disabled') + '><span class="choice-letter">' + String.fromCharCode(65 + i) + '</span>' + e(v) + '</button>';
-          }).join('');
+          var choices = ctx.choiceButtons(card.id, card, st.picked, 'review-pick', st.reviewSalt);
           body = '<div class="panel review-card">' + head + '<div class="quiz-prompt">' + e(card.front) + '</div><div class="quiz-choices">' + choices + '</div>' +
             (st.picked === null ? '' : '<div class="quiz-feedback"><strong>' + (st.picked === card.correct ? '答對了，間隔拉長' : '答錯，10 分鐘後再出現') + '</strong><div>' + e(card.back) + '</div></div><div class="quiz-next"><button class="btn btn-primary" data-action="review-next">下一張 →</button></div>') + '</div>';
         } else {
@@ -218,7 +213,7 @@
       var studied = D.chapters.filter(function (c) { return ctx.chapterDone(c) > 0; }).map(function (c) { return c.id; });
       var pool = studied.length >= 2 ? quizCards.filter(function (c) { return studied.indexOf(c.chapter) >= 0; }) : quizCards;
       var items = L.interleave(pool, function (c) { return c.chapter; }, Math.min(10, pool.length), now() % 2147483647);
-      st.mixed = { items: items.map(function (c) { return c.id; }), index: 0, answer: null, results: [], scope: studied.length >= 2 ? 'studied' : 'all' };
+      st.mixed = { items: items.map(function (c) { return c.id; }), index: 0, answer: null, results: [], scope: studied.length >= 2 ? 'studied' : 'all', salt: ctx.newSalt() };
     }
     function mixed() {
       if (!st.mixed) startMixed();
@@ -236,10 +231,7 @@
       }
       var card = byId[m.items[m.index]];
       var chapter = D.chapters.find(function (c) { return c.id === card.chapter; });
-      var choices = card.choices.map(function (v, i) {
-        var cls = m.answer === null ? '' : (i === card.correct ? 'correct' : m.answer === i ? 'wrong' : '');
-        return '<button class="quiz-choice ' + cls + '" data-action="mixed-answer" data-index="' + i + '" ' + (m.answer === null ? '' : 'disabled') + '><span class="choice-letter">' + String.fromCharCode(65 + i) + '</span>' + e(v) + '</button>';
-      }).join('');
+      var choices = ctx.choiceButtons(card.id, card, m.answer, 'mixed-answer', m.salt);
       return head + '<div class="quiz-meter"><span>第 ' + (m.index + 1) + ' / ' + n + ' 題</span><span>答對 ' + m.results.filter(function (r) { return r.ok; }).length + '</span></div>' +
         '<div class="panel quiz-card"><span class="pill">' + (m.answer === null ? '章節隱藏：先判斷是哪個主題' : e(chapter.short) + ' · ' + e(card.source)) + '</span><div class="quiz-prompt">' + e(card.front) + '</div><div class="quiz-choices">' + choices + '</div>' +
         (m.answer === null ? '' : '<div class="quiz-feedback">' + e(card.back) + '</div><div class="quiz-next"><button class="btn btn-primary" data-action="mixed-next">' + (m.index + 1 < n ? '下一題 →' : '看結果 →') + '</button></div>') + '</div></div>';
@@ -349,7 +341,7 @@
         rate(card.id, st.picked === card.correct ? 'good' : 'again');
         rerender(); ctx.refreshChrome(); return true;
       }
-      if (act === 'review-next') { st.reviewId = null; st.revealed = false; st.picked = null; rerender(); return true; }
+      if (act === 'review-next') { st.reviewSalt = ctx.newSalt(); st.reviewId = null; st.revealed = false; st.picked = null; rerender(); return true; }
       if (act === 'introduce-group') {
         var n = store.introduce(chapterCardIds(b.dataset.group), now());
         ctx.toast('已加入 ' + n + ' 張卡片'); st.reviewId = null; rerender(); ctx.refreshChrome(); return true;
