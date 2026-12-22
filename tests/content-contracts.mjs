@@ -51,3 +51,23 @@ for(let p=52;p<=168;p++){
 assert.match(r2.readings[56].paragraphs.join(' '),/D2/);
 assert.match(r2.readings[104].paragraphs.join(' '),/0.85/);
 assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
+
+// Choice wording must not give the answer away: a correct choice that is clearly the
+// longest is a cue learners can use without knowing the topic.
+{
+  const root={};
+  for(const f of ['digital-data.js','digital-control-data.js','digital-measure-data.js'])runInNewContext(readFileSync(f,'utf8'),{window:root});
+  for(const [name,course] of [['upper',upper],['middle',middle],['digital',root.EE_DATA]]){
+    const longest=[];let total=0;
+    for(const {id,quiz} of course.chapters.flatMap(c=>c.lessons)){
+      total++;
+      assert.equal(new Set(quiz.choices).size,quiz.choices.length,id+' choices are distinct');
+      assert.ok(Number.isInteger(quiz.correct)&&quiz.choices[quiz.correct],id+' has a correct choice');
+      const lengths=quiz.choices.map(c=>c.length),lead=lengths[quiz.correct]-Math.max(...lengths.filter((_,i)=>i!==quiz.correct));
+      if(lead>0)longest.push(id);
+      assert.ok(lead<=6,id+' correct choice stands out by '+lead+' characters');
+    }
+    assert.ok(longest.length<=total/3,name+' correct choice is the longest too often: '+longest.join(', '));
+  }
+  console.log('PASS choice wording does not single out the answer');
+}

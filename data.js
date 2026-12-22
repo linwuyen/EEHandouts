@@ -42,9 +42,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "元件電流流入標示的正端，p = −20 W 表示什麼？",
             "choices": [
-              "吸收 20 W",
+              "從外部吸收 20 W",
               "向外送出 20 W",
-              "一定是儀表錯誤"
+              "儀表一定接反了"
             ],
             "correct": 1,
             "reason": "在被動符號約定下，負的瞬時功率代表當下元件向外送出能量。"
@@ -541,8 +541,8 @@ window.EE_DATA = {
             "q": "Qrr 大時，最可能增加哪一項？",
             "choices": [
               "對側開關 turn-on 應力",
-              "磁芯匝數",
-              "ADC 解析度"
+              "輸出電感的磁滯損耗",
+              "二極體導通時的順向壓降"
             ],
             "correct": 0,
             "reason": "反向恢復電流常穿過換流開關，增加 turn-on 損耗與 EMI。"
@@ -676,8 +676,8 @@ window.EE_DATA = {
             "q": "開關 di/dt 很高，最容易放大的電壓尖峰項？",
             "choices": [
               "Lpar×di/dt",
-              "R/L",
-              "1/(RC)"
+              "Cpar×dv/dt",
+              "Rpar×I"
             ],
             "correct": 0,
             "reason": "寄生電感上的 V=L di/dt。"
@@ -990,8 +990,8 @@ window.EE_DATA = {
             "q": "CF 衡量什麼？",
             "choices": [
               "峰值與 RMS 的比",
-              "功率與電壓的比",
-              "諧波電流與電壓的比"
+              "平均值與 RMS 的比",
+              "諧波與基波 RMS 的比"
             ],
             "correct": 0,
             "reason": "CF=Ipeak/Irms。"
