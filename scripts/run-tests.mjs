@@ -51,9 +51,10 @@ export async function runParallel(files, jobs, write = s => process.stdout.write
   }));
   return failed;
 }
+// Sets exitCode instead of calling process.exit() so piped output is fully written.
 function report(total, failed) {
   console.log('\n' + (total - failed.length) + '/' + total + ' test files passed');
-  if (failed.length) { console.error('Failed:\n  ' + failed.join('\n  ')); process.exit(1); }
+  if (failed.length) { console.error('Failed:\n  ' + failed.join('\n  ')); process.exitCode = 1; }
 }
 
 if (import.meta.url === 'file://' + process.argv[1]) {
@@ -70,8 +71,11 @@ if (import.meta.url === 'file://' + process.argv[1]) {
       console.error('usage: run-tests.mjs --jobs=N tests/<file>.mjs ...'); process.exit(2);
     }
     report(files.length, await runParallel(files, jobs));
-    process.exit(0);
-  }
+  } else runSuites(args);
+}
+
+function runSuites(args) {
+  const {node, browser} = discover();
   const mode = args[0] || 'all', filter = args[1] || '';
   if (!['ci', 'browser', 'all'].includes(mode)) { console.error('mode must be ci, browser or all'); process.exit(2); }
   const pick = list => list.filter(f => f.includes(filter)).map(f => 'tests/' + f);
