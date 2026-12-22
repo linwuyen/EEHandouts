@@ -51,6 +51,9 @@ jobs:
           VERIFIED_SHA: ${{ github.event.workflow_run.head_sha }}
         shell: bash
         run: echo "$VERIFIED_SHA" > release-sha.txt
+      - name: Build the website package
+        if: steps.freshness.outputs.current == 'true'
+        run: bash scripts/build-site.sh
       - name: Configure GitHub Pages
         if: steps.freshness.outputs.current == 'true'
         uses: actions/configure-pages@v6
@@ -58,7 +61,7 @@ jobs:
         if: steps.freshness.outputs.current == 'true'
         uses: actions/upload-pages-artifact@v5
         with:
-          path: '.'
+          path: '_site'
       - name: Recheck latest main SHA immediately before deploy
         id: final_freshness
         if: steps.freshness.outputs.current == 'true'

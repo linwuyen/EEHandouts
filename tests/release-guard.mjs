@@ -39,6 +39,9 @@ for(const file of ['llc-accuracy.mjs','pfc-event-time.mjs','advanced-control-def
   assert.ok(pkg.scripts['test:ci'].includes('tests/'+file),'Round2 numerical/event/control regression required: '+file);
 assert.ok(pkg.scripts['test:browser'].includes('tests/review-round2-smoke.mjs'),'Round2 Chromium DOM regression required');
 assert.ok(verify.includes('npx playwright install --with-deps chromium'));
+assert.ok(verify.includes('run: bash scripts/build-site.sh')&&verify.includes('--directory _site'),'Browser tests must run against the published package');
+assert.ok(publish.includes("path: '_site'"),'Publish only the built website package');
+assert.ok(publish.indexOf('> release-sha.txt')<publish.indexOf('run: bash scripts/build-site.sh')&&publish.indexOf('run: bash scripts/build-site.sh')<publish.indexOf('upload-pages-artifact'),'Stamp the SHA, then build, then upload');
 assert.ok(verify.includes('run: npm test'), 'Run all Node contracts and Chromium regressions');
 assert.doesNotMatch(verify, /playwright install[^\n]*(?:firefox|webkit)|run: npm run test:cross-browser/,
   'Chromium is the release browser');

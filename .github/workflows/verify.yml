@@ -40,9 +40,11 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Prepare SHA-512-verified local PDF.js assets
         run: bash scripts/prepare-pdfjs.sh
+      - name: Build the same package that Pages publishes
+        run: bash scripts/build-site.sh
       - name: Run static site locally
         run: |
-          python3 -m http.server 4173 --bind 127.0.0.1 > /tmp/eehandouts-server.log 2>&1 &
+          python3 -m http.server 4173 --bind 127.0.0.1 --directory _site > /tmp/eehandouts-server.log 2>&1 &
           for i in $(seq 1 20); do
             if curl -fsS http://127.0.0.1:4173/index.html > /dev/null; then exit 0; fi
             sleep 1
