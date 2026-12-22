@@ -89,7 +89,7 @@ for(const [engine,type]of process.argv.includes('--cross-browser')?[['firefox',f
    await q.reload();await q.waitForFunction(()=>['protected','failed'].includes(document.documentElement.dataset.eeWorkbenchState));
    assert.equal(await q.evaluate(k=>localStorage.getItem(k),key),raw,kind+' raw bytes');assert.equal(await q.locator('main').evaluate(n=>n.inert),true);
    assert.equal(await q.evaluate(()=>localStorage.getItem('circuit-learning-state-v5-corrupt-backup')),null);
-   const pop=q.waitForEvent('popup');await q.locator('#ee-records').click();const backup=await pop;await backup.waitForLoadState('domcontentloaded');
+   const pop=q.waitForEvent('popup');await q.locator('#ee-records').click();const backup=await pop;await backup.waitForURL(/records\.html/,{waitUntil:'domcontentloaded'});
    const download=backup.waitForEvent('download');await backup.locator('#ee-export-raw').click();assert.match((await download).suggestedFilename(),/backup/);await qctx.close();
   }
   // Deliberately defer storage-event delivery. Exercise the actual host both
@@ -111,7 +111,7 @@ for(const [engine,type]of process.argv.includes('--cross-browser')?[['firefox',f
     assert.equal(result.actual,result.winner,kind+' '+timing+' preserves raw winner');
     assert.equal(result.state,'protected');assert.match(q.url(),/applications\.html/);
     assert.equal(await q.locator('main').evaluate(n=>n.inert),true);
-    const popup=q.waitForEvent('popup');await q.locator('#ee-records').click();const backup=await popup;await backup.waitForLoadState('domcontentloaded');
+    const popup=q.waitForEvent('popup');await q.locator('#ee-records').click();const backup=await popup;await backup.waitForURL(/records\.html/,{waitUntil:'domcontentloaded'});
     const download=backup.waitForEvent('download');await backup.locator('#ee-export-raw').click();assert.match((await download).suggestedFilename(),/backup/);
     await ctx.close();
    }
