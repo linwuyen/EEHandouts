@@ -12,26 +12,27 @@
   var theme='light';
   try{theme=localStorage.getItem('ee.theme')||'light'}catch(e){}
   // Other tabs share this key: re-read it before every change so none is overwritten.
-  var completed=new Set(),doneUnsaved=false;
+  // `pendingDone` holds changes whose write failed; they are re-applied on top of fresh data.
+  var completed=new Set(),pendingDone=new Map();
   function syncCompleted(){
-    if(doneUnsaved)return;
     var raw,list=[];
     try{raw=localStorage.getItem(progressKey)}catch(err){return}
     try{list=JSON.parse(raw||'[]')}catch(err){list=null}
     if(!Array.isArray(list)){list=[];try{localStorage.setItem(progressKey+'.corrupt',raw)}catch(err){}}
     completed.clear();
     list.forEach(function(id){if(flat.some(function(x){return x.lesson.id===id}))completed.add(id)});
+    pendingDone.forEach(function(on,id){if(on)completed.add(id);else completed.delete(id)});
   }
   syncCompleted();
   function setCompleted(id,on){
-    syncCompleted();
+    pendingDone.set(id,on);syncCompleted();
     if(on)completed.add(id);else completed.delete(id);
-    try{localStorage.setItem(progressKey,JSON.stringify(Array.from(completed)));doneUnsaved=false}catch(err){doneUnsaved=true}
+    try{localStorage.setItem(progressKey,JSON.stringify(Array.from(completed)));pendingDone.clear()}catch(err){}
     showSaveState();
   }
   var learnUnsaved=false;
   function showSaveState(){
-    var box=document.getElementById('save-warning'),failed=doneUnsaved||learnUnsaved;
+    var box=document.getElementById('save-warning'),failed=pendingDone.size>0||learnUnsaved;
     if(!failed){if(box)box.remove();return}
     if(box)return;
     box=document.createElement('div');box.id='save-warning';box.className='save-warning';box.setAttribute('role','alert');

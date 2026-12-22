@@ -31,6 +31,14 @@ const json=(s,k)=>JSON.parse(s.getItem(k));
   assert.deepEqual(seen,[false,true]);
   assert.deepEqual(Object.keys(json(s,'k').cards).sort(),['a','b','c']);
 }
+// A note cleared while storage is full stays cleared, unless another tab wrote a newer one.
+{
+  const s=memory(),a=L.createStore(s,'k'),b=L.createStore(s,'k');
+  a.note('x','old',T0);a.note('y','old',T0);
+  s.fail=()=>true;a.note('x','',T0+1);a.note('y','',T0+1);s.fail=null;
+  b.note('y','newer',T0+2);a.rate('c','good',T0+3);
+  assert.deepEqual(json(s,'k').notes,{y:{text:'newer',at:T0+2}});assert.ok(json(s,'k').cards.c);
+}
 // An unreadable record is set aside before it is replaced.
 {
   const s=memory({k:'{oops'}),a=L.createStore(s,'k');a.rate('a','good',T0);

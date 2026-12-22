@@ -70,11 +70,24 @@ try{
   console.log('PASS backup, preview, merge restore, live update');
 
   // Full storage: visible warning, progress kept in the open page.
-  await open.evaluate(()=>{Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}});
+  await open.evaluate(()=>{window.__setItem=Storage.prototype.setItem;Storage.prototype.setItem=()=>{throw new DOMException('full','QuotaExceededError')}});
   await open.evaluate(()=>{location.hash='#lesson/ac/rms'});await open.locator('h1',{hasText:'RMS'}).waitFor();
   await open.locator('[data-action="complete"]').click();
   await open.locator('#save-warning').waitFor();
   assert.match(await open.locator('#side-progress-count').innerText(),/^3 /);
-  console.log('PASS failed save is visible');
+  // Another tab saves meanwhile; once storage recovers, both changes survive.
+  const later=await other.newPage();await go(later,'index.html#lesson/magnetics/ampere');
+  await later.locator('[data-action="complete"]').click();
+  await later.evaluate(()=>{location.hash='#lesson/'+EE_DATA.chapters[1].id+'/'+EE_DATA.chapters[1].lessons[1].id});
+  const extra=await later.evaluate(()=>EE_DATA.chapters[1].lessons[1].id);
+  await later.waitForFunction(()=>document.querySelector('h1').textContent===EE_DATA.chapters[1].lessons[1].title);
+  await later.locator('[data-action="complete"]').click();
+  await open.evaluate(()=>{Storage.prototype.setItem=window.__setItem;location.hash='#lesson/ac/'+EE_DATA.chapters[0].lessons[2].id});
+  await open.waitForFunction(()=>document.querySelector('h1').textContent===EE_DATA.chapters[0].lessons[2].title);
+  const third=await open.evaluate(()=>EE_DATA.chapters[0].lessons[2].id);
+  await open.locator('[data-action="complete"]').click();
+  assert.deepEqual((await stored(open,'ee.done')).sort(),['power','rms',extra,third].sort());
+  assert.equal(await open.locator('#save-warning').count(),0,'warning clears after a successful save');
+  console.log('PASS failed save is visible and recovers without losing either tab');
   assert.deepEqual(errors,[]);
 }finally{await browser.close()}

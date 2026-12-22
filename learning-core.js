@@ -285,6 +285,7 @@
   function createStore(storage, key, onSave) {
     var data = emptyLearn();
     var unsaved = false; // a failed write: memory holds changes that storage does not
+    var cleared = {}; // notes removed since the last successful write: id → time
     function reload() {
       var raw, parsed = null;
       try { raw = storage ? storage.getItem(key) : undefined; } catch (err) { return; }
@@ -295,13 +296,17 @@
         if (!isMap(parsed)) { try { storage.setItem(key + '.corrupt', raw); } catch (err) { /* no room */ } }
       }
       var next = isMap(parsed) ? parsed : {};
-      if (unsaved) next = mergeLearn(next, data);
+      if (unsaved) {
+        next = mergeLearn(next, data);
+        Object.keys(cleared).forEach(function (id) { if (next.notes[id] && next.notes[id].at <= cleared[id]) delete next.notes[id]; });
+      }
       SECTIONS.forEach(function (k) { data[k] = isMap(next[k]) ? next[k] : {}; });
     }
     function save() {
       var ok = false;
       try { if (storage) { storage.setItem(key, JSON.stringify(data)); ok = true; } } catch (err) { /* quota or privacy mode */ }
       unsaved = !ok;
+      if (ok) cleared = {};
       if (onSave) onSave(ok);
       return ok;
     }
@@ -343,7 +348,7 @@
         return update(function () {
           var value = String(text || '').trim();
           if (value) data.notes[lessonId] = { text: value.slice(0, 2000), at: now };
-          else delete data.notes[lessonId];
+          else { delete data.notes[lessonId]; cleared[lessonId] = now; }
           return data.notes[lessonId] || null;
         });
       },
