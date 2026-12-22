@@ -141,7 +141,7 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 
 ## 測試工具
 
-- `npm test`：與 CI 相同，執行 `test:ci` 與 `test:browser` 的明確清單（`tests/release-guard.mjs` 會稽核這些清單）。
+- `npm test`：與 CI 相同，執行 `test:ci` 與 `test:browser` 的明確清單（`tests/release-guard.mjs` 會稽核這些清單）。瀏覽器測試由 `scripts/run-tests.mjs --jobs=3` 同時跑三個檔案，最久的排最前面；各檔案的輸出在結束時整段印出，任一失敗則整體失敗。新的瀏覽器測試不可依賴其他測試檔的執行順序。
 - `npm run test:auto`：`scripts/run-tests.mjs` 自動找出 `tests/*.mjs`。有 import `playwright` 的檔案歸為瀏覽器測試，其餘歸為 Node 測試，另含 workbench 的 `node:test`。可加過濾字：`node scripts/run-tests.mjs ci adc`。
 - `npm run test:list`：列出自動分類結果。
 - `tests/test-inventory.mjs`（在 `test:ci` 內）：新增的測試檔若沒有放進 `npm test` 的正確清單就會失敗，避免手動清單漏掉測試。
