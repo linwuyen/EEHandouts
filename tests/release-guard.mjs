@@ -74,7 +74,7 @@ try{
   const gh=join(directory,'gh');
   writeFileSync(gh,`#!/usr/bin/env bash
 set -euo pipefail
-if [[ "$1" != "api" || "$2" != "repos/linwuyen/-EEHandouts/git/ref/heads/main" ]]; then
+if [[ "$1" != "api" || "$2" != "repos/linwuyen/EEHandouts/git/ref/heads/main" ]]; then
   echo "Unexpected mock gh call" >&2; exit 14
 fi
 if [[ "\${MOCK_GH_FAIL:-0}" == "1" ]]; then exit 42; fi
@@ -87,7 +87,7 @@ printf '%s\\n' "$MOCK_REMOTE_SHA"
     const result=spawnSync('bash',['scripts/check-verified-head.sh'],{
       encoding:'utf8',env:{...process.env,
         PATH:directory+delimiter+process.env.PATH,
-        GITHUB_REPOSITORY:'linwuyen/-EEHandouts',
+        GITHUB_REPOSITORY:'linwuyen/EEHandouts',
         GITHUB_OUTPUT:output,
         VERIFIED_SHA:verified,
         MOCK_REMOTE_SHA:remote,

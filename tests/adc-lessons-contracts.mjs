@@ -53,7 +53,7 @@ assert.equal((7+1)/100e6*1e9,80,'ACQPS teaching assumption: 8 SYSCLK periods');
 function host(){
  const notices=[],main={inert:false};
  const doc={documentElement:{dataset:{}},getElementById:id=>id==='ee-host-status'?{set textContent(v){notices.push(v)}}:null,querySelector:()=>main};
- const ctx={URL,console,document:doc,location:{href:'https://example.invalid/-EEHandouts/workbench/index.html#experiment',assign:u=>notices.push(u)},localStorage:{getItem:()=>null},CircuitEvidence:{flush:async()=>({saved:true})}};
+ const ctx={URL,console,document:doc,location:{href:'https://example.invalid/EEHandouts/workbench/index.html#experiment',assign:u=>notices.push(u)},localStorage:{getItem:()=>null},CircuitEvidence:{flush:async()=>({saved:true})}};
  ctx.window=ctx;ctx.addEventListener=()=>{};vm.createContext(ctx);
  vm.runInContext(readFileSync('workbench/ee-host.js','utf8'),ctx);
  return {host:ctx.EEWorkbenchHost,notices};

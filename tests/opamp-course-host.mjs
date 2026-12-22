@@ -5,7 +5,7 @@ const lessons=JSON.parse(readFileSync('tests/fixtures/opamp-course-source.json')
 const routes=[['12_opamp_slew_rate/index.html','opamp-course.html'],['12_opamp_slew_rate/lab_diagnose.html','opamp-diagnosis.html'],...lessons.map(x=>[x.sourcePath,x.sourcePath])];
 function fixture(){
  const nav=[],data=new Map(),main={inert:false},status={textContent:''};
- const c={URL,console,document:{documentElement:{dataset:{}},getElementById:id=>id==='ee-host-status'?status:null,querySelector:()=>main},location:{href:'https://example.test/-EEHandouts/workbench/index.html#experiment-energy',assign:u=>nav.push(u)},localStorage:{getItem:k=>data.get(k)??null},CircuitEvidence:{flush:async()=>({saved:true})}};
+ const c={URL,console,document:{documentElement:{dataset:{}},getElementById:id=>id==='ee-host-status'?status:null,querySelector:()=>main},location:{href:'https://example.test/EEHandouts/workbench/index.html#experiment-energy',assign:u=>nav.push(u)},localStorage:{getItem:k=>data.get(k)??null},CircuitEvidence:{flush:async()=>({saved:true})}};
  c.window=c;c.addEventListener=()=>{};vm.createContext(c);vm.runInContext(readFileSync('workbench/ee-host.js','utf8'),c);return{c,host:c.EEWorkbenchHost,nav,data};
 }
 for(const [source,dest] of routes){

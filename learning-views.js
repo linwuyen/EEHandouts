@@ -31,12 +31,13 @@
     ['電源韌體正式評量', 'workbench/power-firmware-assessment.html'],
     ['SPI 正式評量', 'workbench/spi-assessment.html'],
     ['V8 正式評量', 'workbench/v8-assessment.html'],
-    ['實驗紀錄與備份', 'workbench/records.html']
+    ['實驗紀錄與備份', 'workbench/records.html'],
+    ['數位控制與量測（PI、Bode、量測鏈與校正）', 'digital.html']
   ];
 
   function create(ctx) {
     var D = ctx.D, e = ctx.e, flat = ctx.flat;
-    var isMiddle = D.volume === 'middle';
+    var isMiddle = D.volume === 'middle', isDigital = D.volume === 'digital';
     var store = L.createStore(ctx.storage, ctx.progressKey + '.learn');
     var cards = L.buildCards(D, ctx.guides, {
       readings: D.readings,
@@ -256,7 +257,10 @@
         var ids = chapterCardIds('sec-' + s[0]);
         return '<a class="adder-row" href="#slide/' + s[0] + '"><div><strong>P.' + s[0] + '–' + s[1] + '　' + e(s[2]) + '</strong><small>' + ids.length + ' 張讀圖卡 · 掌握 ' + pctText(L.mastery(ids, store.records())) + '</small></div><span>→</span></a>';
       }).join('');
-      var volumes = isMiddle ?
+      var volumes = isDigital ?
+        '<a class="adder-row" href="./index.html#path"><div><strong>上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>功率、RMS、OP 與 ADC 是量測鏈與控制迴路的基礎</small></div><span>→</span></a>' +
+        '<a class="adder-row" href="./middle.html#path"><div><strong>中冊 DC-DC R2</strong><small>Buck 控制迴路、補償與 PWM 控制器</small></div><span>→</span></a>' :
+        isMiddle ?
         '<a class="adder-row" href="./index.html#path"><div><strong>← 上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>中冊的 DC-DC 以上冊的功率、磁路與開關觀念為前提</small></div><span>→</span></a>' :
         '<a class="adder-row" href="./middle.html#path"><div><strong>下一冊：中冊 DC-DC R2</strong><small>Buck、Boost、Flyback、Forward、橋式與磁芯，含 R2 驅動、保護與控制</small></div><span>→</span></a>';
       var adv = ADVANCED.map(function (x) { return '<a class="adder-row" href="' + e(x[1]) + '"><div><strong>' + e(x[0]) + '</strong></div><span>→</span></a>'; }).join('');
@@ -264,7 +268,7 @@
         '<a class="hero-cta" href="' + e(ns.url) + '">下一步：' + e(ns.label) + ' →</a></div>' +
         '<section class="path-list">' + rows + '</section>' +
         (sections ? '<section class="reading-block"><h2>R2 逐頁導讀段落</h2><div class="adder-list">' + sections + '</div></section>' : '') +
-        '<section class="reading-block"><h2>' + (isMiddle ? '前後冊' : '完成上冊之後') + '</h2><div class="adder-list">' + volumes + '</div></section>' +
+        '<section class="reading-block"><h2>' + (isDigital ? '其他分冊' : isMiddle ? '前後冊' : '完成上冊之後') + '</h2><div class="adder-list">' + volumes + '</div></section>' +
         '<section class="reading-block"><h2>進階與正式評量</h2><p class="muted">workbench 的正式評量有自己的到期複習與遷移題，紀錄保存在同一台瀏覽器。</p><div class="adder-list">' + adv + '</div></section></div>';
     }
 
@@ -289,7 +293,7 @@
             if (g.pitfall && fails.indexOf(g.pitfall) < 0) fails.push(g.pitfall);
           });
           var note = store.data.notes[l.id];
-          return '<tr><th scope="row"><a href="' + ctx.lessonPath(ch, l) + '">' + e(l.title) + '</a><small>P.' + e(l.pages) + '</small></th>' +
+          return '<tr><th scope="row"><a href="' + ctx.lessonPath(ch, l) + '">' + e(l.title) + '</a>' + (D.noPages ? '' : '<small>P.' + e(l.pages) + '</small>') + '</th>' +
             '<td>' + formulas + '</td><td><ul>' + conds.slice(0, 5).map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul></td>' +
             '<td><ul>' + fails.slice(0, 4).map(function (x) { return '<li>' + e(x) + '</li>'; }).join('') + '</ul>' +
             (note ? '<p class="sheet-note"><strong>我的解釋：</strong>' + e(note.text) + '</p>' : '') + '</td></tr>';
