@@ -209,25 +209,111 @@
     return cards;
   }
 
-  /** localStorage-backed store; storage is injectable for tests. */
-  function createStore(storage, key) {
-    var data = { cards: {}, meta: {}, notes: {}, pretest: {} };
-    try {
-      var raw = storage && storage.getItem(key);
-      var parsed = raw ? JSON.parse(raw) : null;
-      if (parsed && typeof parsed === 'object') {
-        ['cards', 'meta', 'notes', 'pretest'].forEach(function (k) {
-          if (parsed[k] && typeof parsed[k] === 'object' && !Array.isArray(parsed[k])) data[k] = parsed[k];
-        });
+  /** Display order of a question's choices: original indexes, stable for one question and salt. */
+  function choiceOrder(id, count, salt) {
+    var hash = 2166136261, text = salt + '|' + id, list = [];
+    for (var i = 0; i < text.length; i++) hash = Math.imul(hash ^ text.charCodeAt(i), 16777619) >>> 0;
+    for (var k = 0; k < count; k++) list.push(k);
+    return shuffle(list, hash);
+  }
+
+  var SECTIONS = ['cards', 'meta', 'notes', 'pretest'];
+  function isMap(v) { return !!v && typeof v === 'object' && !Array.isArray(v); }
+  function emptyLearn() { return { cards: {}, meta: {}, notes: {}, pretest: {} }; }
+  function num(v) { var n = Number(v); return Number.isFinite(n) && n > 0 ? n : 0; }
+  function eachEntry(map, fn) {
+    if (isMap(map)) Object.keys(map).forEach(function (k) { if (k !== '__proto__' && isMap(map[k])) fn(k, map[k]); });
+  }
+  function cleanCard(r) {
+    var out = { stage: Math.min(MAX_STAGE, Math.floor(num(r.stage))), due: num(r.due), reps: num(r.reps), lapses: num(r.lapses), introduced: num(r.introduced) };
+    if (r.last) out.last = num(r.last);
+    if (GRADES.indexOf(r.lastGrade) >= 0) out.lastGrade = r.lastGrade;
+    return out;
+  }
+  function cleanScore(r) {
+    var out = { score: num(r.score), total: num(r.total), at: num(r.at) };
+    if (r.best !== undefined) out.best = num(r.best);
+    return out;
+  }
+
+  /**
+   * Combine two learning records without losing either side: the latest rating,
+   * note and score win, best scores and daily counts keep the larger value.
+   * Values are rebuilt field by field because `b` may come from an imported file.
+   */
+  function mergeLearn(a, b) {
+    var out = emptyLearn(), days = {}, quiz = {};
+    [a, b].forEach(function (side) {
+      if (!isMap(side)) return;
+      eachEntry(side.cards, function (id, raw) {
+        var r = cleanCard(raw), prev = out.cards[id];
+        if (!prev || (r.last || 0) > (prev.last || 0) || ((r.last || 0) === (prev.last || 0) && r.reps > prev.reps)) out.cards[id] = r;
+      });
+      eachEntry(side.notes, function (id, raw) {
+        var prev = out.notes[id];
+        if (typeof raw.text === 'string' && raw.text && (!prev || num(raw.at) > prev.at)) out.notes[id] = { text: raw.text.slice(0, 2000), at: num(raw.at) };
+      });
+      eachEntry(side.pretest, function (id, raw) {
+        var r = cleanScore(raw);
+        if (!out.pretest[id] || r.at > out.pretest[id].at) out.pretest[id] = r;
+      });
+      var m = isMap(side.meta) ? side.meta : {};
+      eachEntry(m.quiz, function (id, raw) {
+        var r = cleanScore(raw), prev = quiz[id], best = Math.max(r.best || r.score, prev ? prev.best : 0);
+        quiz[id] = !prev || r.at > prev.at ? r : prev;
+        quiz[id].best = best;
+      });
+      if (isMap(m.log)) Object.keys(m.log).forEach(function (d) {
+        if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(d)) days[d] = Math.max(days[d] || 0, num(m.log[d]));
+      });
+      if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(m.newDay || '')) {
+        var cur = out.meta.newDay ? dayStamp(out.meta.newDay) : -1, mine = dayStamp(m.newDay);
+        if (mine > cur) { out.meta.newDay = m.newDay; out.meta.newCount = num(m.newCount); }
+        else if (mine === cur) out.meta.newCount = Math.max(out.meta.newCount, num(m.newCount));
       }
-    } catch (err) { /* corrupted or blocked storage: start empty */ }
-    function save() {
-      try { if (storage) storage.setItem(key, JSON.stringify(data)); } catch (err) { /* quota or privacy mode */ }
+    });
+    if (Object.keys(days).length) out.meta.log = days;
+    if (Object.keys(quiz).length) out.meta.quiz = quiz;
+    return out;
+  }
+
+  /**
+   * localStorage-backed store; storage is injectable for tests. Other tabs share
+   * the same key, so every change re-reads it first and only then writes.
+   * onSave(ok) reports whether the last write reached storage.
+   */
+  function createStore(storage, key, onSave) {
+    var data = emptyLearn();
+    var unsaved = false; // a failed write: memory holds changes that storage does not
+    function reload() {
+      var raw, parsed = null;
+      try { raw = storage ? storage.getItem(key) : undefined; } catch (err) { return; }
+      if (raw === undefined) return;
+      if (raw) {
+        try { parsed = JSON.parse(raw); } catch (err) { parsed = null; }
+        // Keep an unreadable record aside before a later save replaces it.
+        if (!isMap(parsed)) { try { storage.setItem(key + '.corrupt', raw); } catch (err) { /* no room */ } }
+      }
+      var next = isMap(parsed) ? parsed : {};
+      if (unsaved) next = mergeLearn(next, data);
+      SECTIONS.forEach(function (k) { data[k] = isMap(next[k]) ? next[k] : {}; });
     }
+    function save() {
+      var ok = false;
+      try { if (storage) { storage.setItem(key, JSON.stringify(data)); ok = true; } } catch (err) { /* quota or privacy mode */ }
+      unsaved = !ok;
+      if (onSave) onSave(ok);
+      return ok;
+    }
+    function update(fn) { reload(); var result = fn(data); save(); return result; }
+    reload();
     return {
       data: data,
+      reload: reload,
+      update: update,
       records: function () { return data.cards; },
       introduce: function (ids, now) {
+        reload();
         var changed = 0;
         ids.forEach(function (id) {
           if (!data.cards[id]) { data.cards[id] = { stage: 0, due: now, reps: 0, lapses: 0, introduced: now }; changed++; }
@@ -236,34 +322,34 @@
         return changed;
       },
       rate: function (id, grade, now) {
-        var prev = data.cards[id];
-        if (!prev || !prev.reps) {
-          var today = dayKey(now);
-          if (data.meta.newDay !== today) { data.meta.newDay = today; data.meta.newCount = 0; }
-          data.meta.newCount = (Number(data.meta.newCount) || 0) + 1;
-        }
-        data.cards[id] = schedule(prev, grade, now);
-        // Daily activity for the progress heatmap; keep about 13 months.
-        var log = data.meta.log && typeof data.meta.log === 'object' ? data.meta.log : (data.meta.log = {});
-        var key = dayKey(now);
-        log[key] = (Number(log[key]) || 0) + 1;
-        var days = Object.keys(log);
-        if (days.length > 400) days.sort(function (a, b) { return dayStamp(a) - dayStamp(b); }).slice(0, days.length - 400).forEach(function (d) { delete log[d]; });
-        save();
-        return data.cards[id];
+        return update(function () {
+          var prev = data.cards[id], next = schedule(prev, grade, now);
+          if (!prev || !prev.reps) {
+            var today = dayKey(now);
+            if (data.meta.newDay !== today) { data.meta.newDay = today; data.meta.newCount = 0; }
+            data.meta.newCount = (Number(data.meta.newCount) || 0) + 1;
+          }
+          data.cards[id] = next;
+          // Daily activity for the progress heatmap; keep about 13 months.
+          var log = isMap(data.meta.log) ? data.meta.log : (data.meta.log = {});
+          var key = dayKey(now);
+          log[key] = (Number(log[key]) || 0) + 1;
+          var days = Object.keys(log);
+          if (days.length > 400) days.sort(function (a, b) { return dayStamp(a) - dayStamp(b); }).slice(0, days.length - 400).forEach(function (d) { delete log[d]; });
+          return next;
+        });
       },
       note: function (lessonId, text, now) {
-        var value = String(text || '').trim();
-        if (value) data.notes[lessonId] = { text: value.slice(0, 2000), at: now };
-        else delete data.notes[lessonId];
-        save();
-        return data.notes[lessonId] || null;
+        return update(function () {
+          var value = String(text || '').trim();
+          if (value) data.notes[lessonId] = { text: value.slice(0, 2000), at: now };
+          else delete data.notes[lessonId];
+          return data.notes[lessonId] || null;
+        });
       },
       setPretest: function (chapterId, score, total, now) {
-        data.pretest[chapterId] = { score: score, total: total, at: now };
-        save();
-      },
-      save: save
+        update(function () { data.pretest[chapterId] = { score: score, total: total, at: now }; });
+      }
     };
   }
 
@@ -273,6 +359,6 @@
     GRADES: GRADES, GRADE_LABELS: GRADE_LABELS, KIND_LABELS: KIND_LABELS,
     schedule: schedule, stageOf: stageOf, mastery: mastery, masteredCount: masteredCount,
     queue: queue, shuffle: shuffle, interleave: interleave, buildCards: buildCards,
-    createStore: createStore, dayKey: dayKey, dayStamp: dayStamp, streak: streak
+    createStore: createStore, mergeLearn: mergeLearn, choiceOrder: choiceOrder, dayKey: dayKey, dayStamp: dayStamp, streak: streak
   };
 });

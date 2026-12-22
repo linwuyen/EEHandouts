@@ -54,6 +54,8 @@
 
 **學習路徑**（`#path`）把上冊 → 中冊 → 進階實驗室與 workbench 正式評量串成一條順序。整體「掌握度」依間隔複習階段計算，不只看「已讀」。
 
+**備份與還原**（[backup.html](./backup.html)）：把各冊與 workbench 的紀錄匯出成一個 JSON 檔，或合併回另一台瀏覽器。課程紀錄以較新的為準；workbench 紀錄只在該瀏覽器還沒有時才還原。
+
 所有紀錄只存在這台瀏覽器的 localStorage（上冊 `ee.done.learn`、中冊 `ee.middle.done.learn`），不會上傳。
 
 ## 七大主題

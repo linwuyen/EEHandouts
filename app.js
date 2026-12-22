@@ -9,16 +9,50 @@
   if(!D||!D.chapters||!window.EE_LABS){main.textContent='課程資料未能載入。請重新整理頁面。';return}
   var flat=[],byId={};
   D.chapters.forEach(function(c){byId[c.id]=c;c.lessons.forEach(function(l){flat.push({chapter:c,lesson:l})})});
-  var done=[];
   var theme='light';
-  try{done=JSON.parse(localStorage.getItem(progressKey)||'[]');theme=localStorage.getItem('ee.theme')||'light'}catch(e){done=[]}
-  if(!Array.isArray(done))done=[];
-  var completed=new Set(done.filter(function(id){return flat.some(function(x){return x.lesson.id===id})}));
+  try{theme=localStorage.getItem('ee.theme')||'light'}catch(e){}
+  // Other tabs share this key: re-read it before every change so none is overwritten.
+  var completed=new Set(),doneUnsaved=false;
+  function syncCompleted(){
+    if(doneUnsaved)return;
+    var raw,list=[];
+    try{raw=localStorage.getItem(progressKey)}catch(err){return}
+    try{list=JSON.parse(raw||'[]')}catch(err){list=null}
+    if(!Array.isArray(list)){list=[];try{localStorage.setItem(progressKey+'.corrupt',raw)}catch(err){}}
+    completed.clear();
+    list.forEach(function(id){if(flat.some(function(x){return x.lesson.id===id}))completed.add(id)});
+  }
+  syncCompleted();
+  function setCompleted(id,on){
+    syncCompleted();
+    if(on)completed.add(id);else completed.delete(id);
+    try{localStorage.setItem(progressKey,JSON.stringify(Array.from(completed)));doneUnsaved=false}catch(err){doneUnsaved=true}
+    showSaveState();
+  }
+  var learnUnsaved=false;
+  function showSaveState(){
+    var box=document.getElementById('save-warning'),failed=doneUnsaved||learnUnsaved;
+    if(!failed){if(box)box.remove();return}
+    if(box)return;
+    box=document.createElement('div');box.id='save-warning';box.className='save-warning';box.setAttribute('role','alert');
+    box.textContent='學習紀錄無法寫入這個瀏覽器（空間不足或隱私模式）。關閉或重新整理頁面後，剛才的紀錄可能遺失。';
+    main.insertAdjacentElement('beforebegin',box);
+  }
   var state={quiz:null,quickAnswer:{},searchItems:[],searchIndex:0,lastFocus:null};
   document.documentElement.dataset.theme=theme;
   var icons={wave:'∿',magnet:'⊗',pulse:'▥',chip:'▦',rectifier:'⇄',triphase:'△',signal:'⌁'};
   function $ (sel,root){return (root||document).querySelector(sel)}
   var LV=null,VV=null;
+  function newSalt(){return Math.floor(Math.random()*4294967296)}
+  var pageSalt=newSalt();
+  // Choices are shown shuffled; data-index stays the original index, so grading is unaffected.
+  function choiceButtons(id,item,picked,action,salt){
+    var order=window.EE_LEARN?window.EE_LEARN.choiceOrder(id,item.choices.length,salt):item.choices.map(function(_,i){return i});
+    return order.map(function(i,pos){
+      var cls=picked===null?'':(i===item.correct?'correct':i===picked?'wrong':'');
+      return '<button type="button" class="quiz-choice '+cls+'" data-action="'+action+'" data-index="'+i+'" '+(picked===null?'':'disabled')+'><span class="choice-letter">'+String.fromCharCode(65+pos)+'</span>'+e(item.choices[i])+'</button>';
+    }).join('');
+  }
   function toast(msg){var t=$('#toast');if(!t)return;t.textContent=msg;t.classList.add('show');clearTimeout(toast.timer);toast.timer=setTimeout(function(){t.classList.remove('show')},2200)}
   function refreshChrome(){updateSidebar(route());updateLearnChrome()}
   function initLearning(){
@@ -28,7 +62,8 @@
       D:D,e:e,flat:flat,storage:storage,progressKey:progressKey,
       guides:D.volume==='middle'?window.EE_PAGE_GUIDES:window.EE_UPPER_PAGE_GUIDES,
       chapterForPage:chapterForPage,readingSection:readingSection,chapterDone:chapterDone,completed:completed,
-      lessonPath:lessonPath,chapterPath:chapterPath,toast:toast,refreshChrome:refreshChrome,
+      lessonPath:lessonPath,chapterPath:chapterPath,toast:toast,refreshChrome:refreshChrome,choiceButtons:choiceButtons,newSalt:newSalt,
+      onSave:function(ok){learnUnsaved=!ok;showSaveState()},
       currentLessonId:function(){var d=current();return d.l?d.l.id:null}
     });
     if(window.EE_VISUAL_VIEWS){
@@ -49,6 +84,7 @@
     var mastery=$('#side-mastery');
     if(!mastery){mastery=document.createElement('small');mastery.id='side-mastery';var count=$('#side-progress-count');if(count)count.insertAdjacentElement('afterend',mastery)}
     mastery.textContent='整體掌握 '+LV.pctText(LV.overallMastery())+'（依間隔複習）';
+    if(!$('#backup-link')){var bk=document.createElement('a');bk.id='backup-link';bk.className='backup-link';bk.href='./backup.html';bk.textContent='備份與還原紀錄';mastery.insertAdjacentElement('afterend',bk)}
     var next=$('#next-step');
     if(!next){next=document.createElement('a');next.id='next-step';next.className='btn btn-primary next-step';var actions=$('.top-actions');if(actions)actions.insertBefore(next,actions.firstChild)}
     var ns=LV.nextStep();next.href=ns.url;next.textContent='下一步 →';next.title=ns.label;next.setAttribute('aria-label','下一步：'+ns.label);
@@ -201,10 +237,7 @@
   }
   function quick(l){
     var selected=state.quickAnswer[l.id];
-    var buttons=l.quiz.choices.map(function(choice,i){
-      var mark=selected===undefined?'':(i===l.quiz.correct?'correct':i===selected?'wrong':'');
-      return '<button type="button" class="quiz-choice '+mark+'" data-action="quick" data-index="'+i+'" '+(selected===undefined?'':'disabled')+'><span class="choice-letter">'+String.fromCharCode(65+i)+'</span>'+e(choice)+'</button>';
-    }).join('');
+    var buttons=choiceButtons('quiz:'+l.id,l.quiz,selected===undefined?null:selected,'quick',pageSalt);
     return '<div class="quiz-prompt">'+e(l.quiz.q)+'</div><div class="quiz-choices">'+buttons+'</div>'+(selected===undefined?'':'<div class="quiz-feedback"><strong>'+(selected===l.quiz.correct?'答對了':'再確認一次')+'</strong><div>'+e(l.quiz.reason)+'</div>'+(LV?'<small class="muted">已排入今日複習'+(selected===l.quiz.correct?'，下次 1 天後':'，10 分鐘後再出現')+'。</small>':'')+'</div>');
   }
   function lesson(c,l){
@@ -329,13 +362,13 @@
       (p<pageCount?buttonLink('#slide/'+(p+1),'下一頁 →',true):'')+
       '</div>'+buttonLink('#slides/all',pageCount+' 頁完整索引')+'</div></div>';
   }
-  function initQuiz(c){state.quiz={chapter:c.id,index:0,score:0,answer:null,done:false}}
+  function initQuiz(c){state.quiz={chapter:c.id,index:0,score:0,answer:null,done:false,salt:newSalt()}}
   function quiz(c){
     if(!state.quiz||state.quiz.chapter!==c.id)initQuiz(c);
     var q=state.quiz,n=c.lessons.length;
     if(q.done)return '<div class="quiz-shell"><a class="back-link" href="'+chapterPath(c)+'">← 返回本章</a><div class="panel quiz-result"><div class="eyebrow" style="justify-content:center">QUIZ COMPLETE</div><div class="score">'+q.score+' / '+n+'</div><h2>章末測驗完成</h2><p class="muted">測驗可以重複練習，不代表實機驗證。</p><button class="btn btn-primary" data-action="restart">重新作答</button></div></div>';
     var item=c.lessons[q.index].quiz;
-    var choices=item.choices.map(function(v,i){var cls=q.answer===null?'':(i===item.correct?'correct':q.answer===i?'wrong':'');return '<button class="quiz-choice '+cls+'" data-action="quiz-answer" data-index="'+i+'" '+(q.answer===null?'':'disabled')+'><span class="choice-letter">'+String.fromCharCode(65+i)+'</span>'+e(v)+'</button>'}).join('');
+    var choices=choiceButtons('quiz:'+c.lessons[q.index].id,item,q.answer,'quiz-answer',q.salt);
     return '<div class="quiz-shell" style="--c:'+c.accent+'"><a class="back-link" href="'+chapterPath(c)+'">← 返回 '+e(c.title)+'</a><div class="page-header"><div class="eyebrow">KNOWLEDGE CHECK</div><h1>'+e(c.short)+' · 章末測驗</h1><p>每節一題，選完會顯示正確答案與原因。</p></div><div class="quiz-meter"><span>第 '+(q.index+1)+' / '+n+' 題</span><span>目前答對 '+q.score+' 題</span></div><div class="quiz-progress"><div class="progress-track"><div class="progress-fill" style="width:'+pct(q.index,n)+'%"></div></div></div><div class="panel quiz-card"><span class="pill">第 '+(q.index+1)+' 題</span><div class="quiz-prompt">'+e(item.q)+'</div><div class="quiz-choices">'+choices+'</div>'+(q.answer===null?'':'<div class="quiz-feedback">'+e(item.reason)+'</div><div style="margin-top:18px;text-align:right"><button class="btn btn-primary" data-action="quiz-next">'+(q.index===n-1?'查看結果':'下一題 →')+'</button></div>')+'</div></div>';
   }
   function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false')}
@@ -422,10 +455,9 @@
     var d=current(),c=d.c,l=d.l,act=b.dataset.action;
     if(LV&&LV.onClick(b,c,l,rerenderLearn))return;
     if(act==='complete'&&l){
-      if(completed.has(l.id))completed.delete(l.id);else{completed.add(l.id);if(LV){var added=LV.introduceLesson(l.id);toast(added?'已加入 '+added+' 張複習卡':'這節的卡片已在複習中')}}
-      try{localStorage.setItem(progressKey,JSON.stringify(Array.from(completed)))}catch(err){}
-      refreshChrome();b.textContent=completed.has(l.id)?'✓ 已標記完成':'✓ 標記這節已完成';
-      b.classList.toggle('btn-primary',!completed.has(l.id));b.classList.toggle('btn-muted',completed.has(l.id));
+      var marking=!completed.has(l.id);setCompleted(l.id,marking);
+      if(marking){if(LV){var added=LV.introduceLesson(l.id);toast(added?'已加入 '+added+' 張複習卡':'這節的卡片已在複習中')}}
+      refreshChrome();updateCompleteButton(b,l);
     }
     if(act==='quick'&&l&&state.quickAnswer[l.id]===undefined){state.quickAnswer[l.id]=Number(b.dataset.index);if(LV){LV.store.introduce(['quiz:'+l.id],Date.now());LV.rateQuiz(l.id,state.quickAnswer[l.id]===l.quiz.correct);refreshChrome()}$('#quick-check').innerHTML=quick(l)}
     if(act==='quiz-answer'&&c&&state.quiz&&state.quiz.answer===null){var answer=Number(b.dataset.index);state.quiz.answer=answer;if(answer===c.lessons[state.quiz.index].quiz.correct)state.quiz.score++;if(LV){var ql=c.lessons[state.quiz.index];LV.store.introduce(['quiz:'+ql.id],Date.now());LV.rateQuiz(ql.id,answer===ql.quiz.correct)}main.innerHTML=quiz(c)}
@@ -448,7 +480,20 @@
     var action=LV.onKey(ev,route().type);
     if(action)LV.keyAction(action,rerenderLearn);
   });
+  function updateCompleteButton(b,l){
+    var on=completed.has(l.id);b.textContent=on?'✓ 已標記完成':'✓ 標記這節已完成';
+    b.classList.toggle('btn-primary',!on);b.classList.toggle('btn-muted',on);
+  }
   window.addEventListener('hashchange',function(){render()});
+  // Another tab, or a restored backup, changed this volume's record.
+  window.addEventListener('storage',function(ev){
+    if(ev.key!==null&&ev.key!==progressKey&&ev.key!==progressKey+'.learn')return;
+    syncCompleted();if(LV)LV.store.reload();
+    var d=current(),b=$('button[data-action="complete"]',main);
+    // Pages with inputs or running models keep their state; only summaries redraw.
+    if(['home','path','review','map','progress'].includes(d.r.type))render(true);
+    else{refreshChrome();if(b&&d.l)updateCompleteButton(b,d.l)}
+  });
   initLearning();
   render();
 })();

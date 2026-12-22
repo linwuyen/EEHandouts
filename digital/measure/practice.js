@@ -3,10 +3,13 @@ import { exercises, checkAnswer } from './exercises.js';
 
 const STORE_KEY = 'ee.digital.exercises';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const solvedExercises = (() => {
+const readSolved = () => {
   try { const v = JSON.parse(localStorage.getItem(STORE_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; }
-})();
+};
+const solvedExercises = readSolved();
+const optionSalt = Math.random();
 function persistExercises() {
+  Object.assign(solvedExercises, readSolved()); // 併入其他分頁剛答對的題目
   try { localStorage.setItem(STORE_KEY, JSON.stringify(solvedExercises)); return true; } catch { return false; }
 }
 
@@ -16,7 +19,7 @@ const formatAnswer = (ex) => `${ex.answer.toFixed(decimals(ex.tolerance)).replac
 function exerciseHtml(ex, index) {
   const solved = Boolean(solvedExercises[ex.id]);
   const input = ex.type === 'choice'
-    ? `<div class="exercise-options" role="group" aria-label="選項">${ex.options.map((o, i) => `<button type="button" data-option="${i}">${o.text}</button>`).join('')}</div>`
+    ? `<div class="exercise-options" role="group" aria-label="選項">${window.EE_LEARN.choiceOrder(ex.id, ex.options.length, optionSalt).map((i) => `<button type="button" data-option="${i}">${ex.options[i].text}</button>`).join('')}</div>`
     : `<form class="exercise-form" novalidate><label class="sr-only" for="ex-${ex.id}">你的答案</label><input id="ex-${ex.id}" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="輸入數字">${ex.unit ? `<span class="exercise-unit">${esc(ex.unit)}</span>` : ''}<button type="submit">檢查</button></form>`;
   return `<li class="exercise ${solved ? 'solved' : ''}" data-exercise="${ex.id}">
 <div class="exercise-no">練習 ${index + 1}<span class="exercise-mark" aria-hidden="true">${solved ? '✓' : ''}</span></div>

@@ -51,7 +51,7 @@ await run('all 34 lessons and inline quiz',async()=>{
     assert.equal(await page.locator('.formula-panel').count(),1);
   }
   await visit('middle.html#lesson/mid-basics/mid-topologies','.lesson-header h1');
-  await page.locator('#quick-check .quiz-choice').nth(2).click();
+  await page.locator('#quick-check .quiz-choice[data-index="2"]').click();
   assert.ok((await page.locator('#quick-check .quiz-feedback').innerText()).includes('答對'));
   await page.locator('[data-action="complete"]').click();
   assert.ok((await page.evaluate(()=>JSON.parse(localStorage.getItem('ee.middle.done')||'[]'))).includes('mid-topologies'));
@@ -494,7 +494,7 @@ await run('search, chapter quiz, upper-volume switch',async()=>{
   assert.equal(await page.locator('#search-overlay').isHidden(),true);
   await visit('middle.html#quiz/mid-modes','.quiz-card');
   assert.equal(await page.locator('.quiz-choice').count(),3);
-  await page.locator('.quiz-choice').nth(1).click();
+  await page.locator('.quiz-choice[data-index="1"]').click();
   assert.ok(await page.locator('.quiz-feedback').count()>0);
   await page.locator('[data-action="quiz-next"]').click();
   assert.ok((await page.locator('.quiz-meter').innerText()).includes('第 2 / 3'));

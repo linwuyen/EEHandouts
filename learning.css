@@ -114,3 +114,15 @@ a.adder-row:hover{border-color:var(--accent)}
 .volume-panel strong{font-size:14px}
 .volume-panel span{font-size:12px;color:var(--muted);line-height:1.6}
 @media(max-width:760px){.volume-panels{grid-template-columns:1fr}}
+
+/* 備份與還原（backup.html）與儲存失敗提示 */
+.backup-link{display:inline-block;margin-top:6px;font-size:11px;color:var(--accent);text-decoration:underline}
+.save-warning{margin:14px 24px 0;padding:12px 16px;border:1px solid var(--warn);border-radius:10px;color:var(--text);background:var(--paper);font-size:13px;line-height:1.6}
+.backup-page{max-width:760px;margin:0 auto}
+.backup-list{margin:12px 0 16px;padding-left:20px;line-height:1.9;overflow-wrap:anywhere}
+.backup-status:empty{display:none}
+.backup-status{padding:12px 16px;border:1px solid var(--line);border-radius:10px;background:var(--accent-soft)}
+.backup-file-label{display:block;margin-bottom:6px;font-weight:600}
+#backup-file{max-width:100%}
+#backup-preview{margin-top:18px}
+.backup-page .btn:disabled{opacity:.5;cursor:not-allowed}

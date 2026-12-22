@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="匯出 EE Handouts 各冊與 workbench 的學習紀錄，或把備份合併回這台瀏覽器。">
+  <title>備份與還原｜EE Handouts</title>
+  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./learning.css">
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <script defer src="./learning-core.js"></script>
+  <script defer src="./backup.js"></script>
+</head>
+<body>
+  <main id="main-content" class="page backup-page">
+    <a class="back-link" href="./index.html#progress">← 返回學習儀表板</a>
+    <div class="page-header"><h1>備份與還原</h1>
+      <p>學習紀錄只存在這台瀏覽器。清除瀏覽資料或換電腦前，先下載一份備份。</p></div>
+    <p id="backup-status" class="backup-status" role="status"></p>
+    <section class="reading-block">
+      <h2>下載備份</h2>
+      <p>包含上冊、中冊、數位控制與量測，以及 workbench 的紀錄。不包含你載入的講義 PDF。</p>
+      <ul id="backup-current" class="backup-list"></ul>
+      <p id="backup-empty" class="muted" hidden>目前沒有學習紀錄。</p>
+      <button id="backup-export" class="btn btn-primary" type="button">下載備份檔</button>
+    </section>
+    <section class="reading-block">
+      <h2>從備份還原</h2>
+      <p>課程紀錄會與現有紀錄合併：同一張卡片或筆記保留較新的那一份。workbench 紀錄只在這台瀏覽器還沒有時才還原，所以換新電腦時，請先還原再開啟 workbench。</p>
+      <label class="backup-file-label" for="backup-file">選擇備份檔（.json）</label>
+      <input id="backup-file" type="file" accept=".json,application/json">
+      <div id="backup-preview" hidden>
+        <h3>還原內容</h3>
+        <ul id="backup-plan" class="backup-list"></ul>
+        <button id="backup-apply" class="btn btn-primary" type="button">合併到這台瀏覽器</button>
+      </div>
+    </section>
+  </main>
+  <noscript><p class="noscript-message">備份與還原需要啟用 JavaScript。</p></noscript>
+</body>
+</html>
