@@ -21,7 +21,8 @@
 npm ci --ignore-scripts
 bash scripts/prepare-pdfjs.sh  # PDF.js 4.10.38；檢查 npm tarball SHA-512 後產生 vendor/pdfjs/
 npx playwright install --with-deps chromium
-python3 -m http.server 4173
+bash scripts/build-site.sh     # 產生 _site/，與 GitHub Pages 發布的內容相同
+python3 -m http.server 4173 --directory _site
 # 另開終端機：
 npm test
 ```

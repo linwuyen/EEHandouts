@@ -83,7 +83,7 @@ for(const [engine,type] of process.argv.includes('--cross-browser')?[['firefox',
    assert.equal(await q.evaluate(()=>localStorage.getItem('circuit-learning-state-v5-corrupt-backup')),null);
    assert.equal(await q.evaluate(()=>EEWorkbenchHost.leave()),false);
    const popup=q.waitForEvent('popup');await q.locator('#ee-records').click();
-   const backup=await popup;await backup.waitForLoadState('domcontentloaded');
+   const backup=await popup;await backup.waitForURL(/records\.html/,{waitUntil:'domcontentloaded'});
    assert.match(backup.url(),/records\.html/);assert.equal(await backup.evaluate(k=>localStorage.getItem(k),key),raw);
    await ctx.close();
   }
@@ -111,7 +111,7 @@ for(const [engine,type] of process.argv.includes('--cross-browser')?[['firefox',
   await answer(b,'buck',1);await a.waitForFunction(()=>document.documentElement.dataset.eeWorkbenchState==='protected');
   const winner=await b.evaluate(k=>localStorage.getItem(k),key);assert.equal(await a.evaluate(()=>EEWorkbenchHost.leave('index.html#experiment')),false);
   assert.equal(await a.evaluate(k=>localStorage.getItem(k),key),winner);assert.equal(await a.locator('main').evaluate(n=>n.inert),true);
-  const popup=a.waitForEvent('popup');await a.locator('#ee-records').click();const backup=await popup;await backup.waitForLoadState('domcontentloaded');assert.match(backup.url(),/records\.html/);await conflict.close();
+  const popup=a.waitForEvent('popup');await a.locator('#ee-records').click();const backup=await popup;await backup.waitForURL(/records\.html/,{waitUntil:'domcontentloaded'});assert.match(backup.url(),/records\.html/);await conflict.close();
   // The legacy #topology alias must use the same save gate after mounting.
   const routeQuota=await fresh(),rq=await routeQuota.newPage();await rq.goto(BASE+'/workbench/index.html');await ready(rq);
   const routeRaw=await rq.evaluate(k=>localStorage.getItem(k),key);
