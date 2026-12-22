@@ -49,11 +49,11 @@ window.EE_DATA = {
           ],
           "trap": "把 6 顆 MOSFET 的三相橋當成只有 4 顆開關的單相 H-Bridge。",
           "quiz": {
-            "q": "哪個基本拓樸在講義中會讓輸出極性反轉？",
+            "q": "哪個單開關基本拓樸在講義中會讓輸出極性反轉？",
             "choices": [
-              "Buck",
-              "Boost",
-              "傳統反相 Buck-Boost"
+              "降壓型 Buck",
+              "升壓型 Boost",
+              "升降壓型 Buck-Boost"
             ],
             "correct": 2,
             "reason": "第 2 頁畫的是反相 Buck-Boost，輸出極性與輸入相反。"
@@ -108,8 +108,8 @@ window.EE_DATA = {
             "q": "同樣 L、Vin、Vo，fs 加倍，理想 Buck 的 ΔIL 約變成？",
             "choices": [
               "原本的一半",
-              "原本兩倍",
-              "沒有影響"
+              "原本的兩倍",
+              "維持不變"
             ],
             "correct": 0,
             "reason": "ΔIL 與 fs 成反比，其他條件固定時頻率加倍，漣波約減半。"
@@ -135,8 +135,8 @@ window.EE_DATA = {
           "quiz": {
             "q": "電感增成原本四倍、電容不變，f0 會？",
             "choices": [
-              "變四倍",
-              "變兩倍",
+              "變成四倍",
+              "變成兩倍",
               "變成一半"
             ],
             "correct": 2,
@@ -213,9 +213,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "哪個條件明確表示傳統非同步 Buck 進入 DCM？",
             "choices": [
-              "Duty 小於 50%",
+              "Duty 小於 50% 並持續縮小",
               "每個週期出現一段電感電流為零",
-              "輸出電壓下降"
+              "輸出電壓低於輸入電壓的一半"
             ],
             "correct": 1,
             "reason": "必須出現零電感電流區段，而不只是 PWM 變窄。"
@@ -269,9 +269,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "DCM Buck 的轉壓比是否只由 Duty 決定？",
             "choices": [
-              "是",
+              "是，Vo/Vin 仍等於 D，與負載無關",
               "否，還受負載與 L、fs 影響",
-              "只由 fs 決定"
+              "否，但只多了 fs 的影響"
             ],
             "correct": 1,
             "reason": "DCM 多了一段零電流時間，導通區間也受負載條件控制。"
@@ -375,9 +375,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "RL 不為零時，把 Duty 推近 100% 會怎樣？",
             "choices": [
-              "電壓無限上升",
+              "增益照 1/(1−D) 持續上升",
               "銅損限制增益，甚至掉壓",
-              "完全沒有影響"
+              "增益停在固定值，不受 D 影響"
             ],
             "correct": 1,
             "reason": "等效串聯損耗在大 Duty、高電流條件會顯著降低有效增益。"
@@ -537,9 +537,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "反相 Buck-Boost DCM 的放電區間是？",
             "choices": [
-              "整個 (1−D)Ts",
-              "Δ1Ts，可能小於 (1−D)Ts",
-              "永遠沒有放電"
+              "整個 (1−D)Ts，與負載無關",
+              "Δ1Ts，小於 (1−D)Ts",
+              "D·Ts，也就是開關導通時"
             ],
             "correct": 1,
             "reason": "電感電流降到零後，剩餘 OFF 時間屬於零電流區段。"
@@ -593,9 +593,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "四開關 Buck-Boost 中間的電感接在哪？",
             "choices": [
-              "輸入與地之間",
+              "輸入正端與地之間",
               "兩組半橋的中點之間",
-              "直接跨接輸出電容"
+              "輸出正端與負載之間"
             ],
             "correct": 1,
             "reason": "兩組半橋中點之間的電感是能量轉換的核心。"
@@ -699,8 +699,8 @@ window.EE_DATA = {
           "quiz": {
             "q": "馬達兩端電壓 vAB 應量什麼？",
             "choices": [
-              "VA 對地",
-              "VB 對地",
+              "VA 對地的單端電壓",
+              "VB 對地的單端電壓",
               "VA−VB 差動電壓"
             ],
             "correct": 2,
@@ -727,9 +727,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "Bipolar PWM 在平均輸出 0 V 時，理想瞬時 vAB 仍可能是？",
             "choices": [
-              "固定 0 V",
+              "整個週期都固定在 0 V",
               "在 +Vdc 與 −Vdc 間切換",
-              "固定 +Vdc"
+              "在 0 V 與 +Vdc 間切換"
             ],
             "correct": 1,
             "reason": "正負脈波時間相等時平均值是 0，但瞬時不是 0。"
@@ -806,8 +806,8 @@ window.EE_DATA = {
             "q": "Flyback 與 Forward 最大的能量流差異是？",
             "choices": [
               "Flyback 先儲能再釋能",
-              "Forward 沒有變壓器",
-              "兩者完全相同"
+              "Forward 先儲能再釋能",
+              "兩者都在 ON 時直接傳能"
             ],
             "correct": 0,
             "reason": "Flyback 主要在 OFF 時把先前儲存在磁化電感的能量交給二次側。"
@@ -889,9 +889,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "理想 Flyback 主要在何時對二次側送能？",
             "choices": [
-              "MOSFET ON",
-              "MOSFET OFF",
-              "整個週期完全相同"
+              "MOSFET ON 期間",
+              "MOSFET OFF 期間",
+              "ON 與 OFF 各送一半"
             ],
             "correct": 1,
             "reason": "Flyback 的磁化能量通常在開關 OFF 期間經二次側釋放。"
@@ -967,9 +967,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "為何 Forward 需要復位／去磁？",
             "choices": [
-              "降低電感成本",
+              "降低輸出電感的銅損與成本",
               "避免磁通逐週累積使磁芯飽和",
-              "讓輸出頻率變 50 Hz"
+              "讓變壓器工作頻率降到 50 Hz"
             ],
             "correct": 1,
             "reason": "若不平衡一次側正負伏秒，磁通可能持續偏移而飽和。"
@@ -995,9 +995,9 @@ window.EE_DATA = {
           "quiz": {
             "q": "雙開關 Forward 的一次側復位能量主要流向？",
             "choices": [
-              "直接消失",
+              "在變壓器銅損中全部消耗",
               "透過二極體回到輸入 Bus",
-              "永久留在磁芯"
+              "經由二次側整流後送到負載"
             ],
             "correct": 1,
             "reason": "講義的 D1/D2 在關斷時提供去磁能量回流路徑。"
