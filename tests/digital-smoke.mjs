@@ -121,6 +121,45 @@ try {
     assert.equal(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('ee.digital.done.learn') || '{}').cards || {}).length > 0), true, 'review card stored in this volume');
   });
 
+  await run('open questions: write, compare with key points, self-grade, review', async () => {
+    await go(page, 'digital.html#lesson/dctl/dctl-protection');
+    const items = page.locator('#lesson-open .open-item');
+    assert.equal(await items.count(), 6, 'six open questions in the protection lesson');
+    const first = items.first();
+    assert.equal(await first.locator('.open-result').isHidden(), true, 'answer hidden before writing');
+    await first.locator('textarea').fill('判斷只在發布時做 <b>x</b>');
+    await first.locator('[data-action="open-reveal"]').click();
+    const result = first.locator('.open-result');
+    await result.waitFor();
+    assert.ok((await result.locator('.open-mine').innerText()).includes('<b>x</b>'), 'own answer shown as text, not markup');
+    assert.ok((await result.locator('.open-keys li').count()) >= 3, 'key points listed');
+    assert.equal(await first.locator('textarea').evaluate(t => t.readOnly), true, 'answer frozen after reveal');
+    await result.locator('.grade-hard').click();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ee.digital.done.learn') || '{}').cards || {});
+    assert.ok(stored['open:dctl-protection:hold-vs-publish'], 'self-grade scheduled the open card');
+    await page.evaluate(() => {
+      const k = 'ee.digital.done.learn', d = JSON.parse(localStorage.getItem(k) || '{}');
+      d.cards['open:dctl-protection:hold-vs-publish'].due = 0;
+      localStorage.setItem(k, JSON.stringify(d));
+    });
+    await page.goto(BASE + '/digital.html#review');
+    await page.reload();
+    await page.locator('#main-content h1').first().waitFor({timeout: 20000});
+    for (let n = 0; n < 40 && !(await page.locator('.review-open').count()); n++) {
+      const pick = page.locator('.quiz-choice').first();
+      if (await pick.count()) { await pick.click(); await page.locator('[data-action="review-next"]').click(); continue; }
+      if (await page.locator('[data-action="review-reveal"]').count()) { await page.locator('[data-action="review-reveal"]').click(); await page.locator('.grade-good').first().click(); continue; }
+      break;
+    }
+    const card = page.locator('.review-open');
+    await card.waitFor();
+    await card.locator('#review-open-text').fill('我的複習答案');
+    await card.locator('[data-action="review-reveal"]').click();
+    assert.ok((await page.locator('.review-open .open-mine').innerText()).includes('我的複習答案'), 'review keeps the typed answer for comparison');
+    assert.ok((await page.locator('.review-open .open-keys li').count()) >= 3);
+    await page.locator('.review-open .grade-good').click();
+  });
+
   await run('search finds lessons by deep-section text', async () => {
     await go(page, 'digital.html#home');
     await page.keyboard.press('Control+K');

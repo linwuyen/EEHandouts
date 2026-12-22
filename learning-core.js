@@ -28,7 +28,7 @@
   var GRADE_LABELS = { again: '不會', hard: '模糊', good: '會' };
   var KIND_LABELS = {
     quiz: '選擇題', trap: '常見誤解', check: '想過再揭曉',
-    pitfall: '易錯點', formula: '公式條件', reading: '讀圖說明'
+    pitfall: '易錯點', formula: '公式條件', reading: '讀圖說明', open: '開放題'
   };
 
   function dayKey(ms) {
@@ -168,6 +168,15 @@
             source: l.title
           });
         }
+        // Open questions: write an answer, compare it with the key points, then self-grade.
+        (Array.isArray(l.open) ? l.open : []).forEach(function (o) {
+          if (!o || !o.id || !o.q || !o.a) return;
+          cards.push({
+            id: 'open:' + l.id + ':' + o.id, kind: 'open', lesson: l.id, chapter: c.id, page: null,
+            front: o.q, back: o.a, hint: o.hint || '', keys: Array.isArray(o.keys) ? o.keys.slice() : [],
+            source: l.title
+          });
+        });
       });
     });
     Object.keys(guides || {}).forEach(function (key) {

@@ -138,6 +138,7 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 - 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
 - 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
 - 測試：`tests/digital-models.mjs` 執行 `digital/tests/*.test.mjs`（解析解、ZOH、條件積分、頻域與極點、校正、RMS 合併、練習題手算答案）；`tests/digital-contracts.mjs` 檢查資料結構、課節與實驗連結、導覽入口，並阻擋雇主或產品相關名稱進入網站；`tests/digital-smoke.mjs` 在 Chromium 逐節開啟、確認公式排版、互動、搜尋、學習迴路與 390 px 手機版。
+- 開放題：課節可帶 `open: [{id, q, hint, keys, a}]`。`learning-core.js` 把每題轉成 `open:<課節>:<題>` 卡片（`kind: 'open'`），`learning-views.js` 的 `openSection` 在課節頁顯示作答區，`#review` 也用同樣的「寫答案 → 對照要點 → 自評」流程。寫的答案不儲存；只有自評進入間隔複習。題目的 `id` 一經發布就不要改，否則複習紀錄會對不上。
 - 內容規則：例子一律寫成教學虛構，並保持數字自洽；不引用任何產品、公司程式碼、檔名或內部文件。
 
 ## 測試工具

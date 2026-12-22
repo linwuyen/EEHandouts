@@ -46,7 +46,7 @@
     });
     var byId = {};
     cards.forEach(function (c) { byId[c.id] = c; });
-    var st = { reviewId: null, revealed: false, picked: null, mixed: null, pre: null, reviewSalt: ctx.newSalt() };
+    var st = { reviewId: null, revealed: false, picked: null, mixed: null, pre: null, reviewSalt: ctx.newSalt(), openText: '' };
     var now = ctx.now || Date.now;
 
     function meta(k) { var m = store.data.meta; if (!m[k] || typeof m[k] !== 'object') m[k] = {}; return m[k]; }
@@ -189,6 +189,11 @@
           var choices = ctx.choiceButtons(card.id, card, st.picked, 'review-pick', st.reviewSalt);
           body = '<div class="panel review-card">' + head + '<div class="quiz-prompt">' + e(card.front) + '</div><div class="quiz-choices">' + choices + '</div>' +
             (st.picked === null ? '' : '<div class="quiz-feedback"><strong>' + (st.picked === card.correct ? '答對了，間隔拉長' : '答錯，10 分鐘後再出現') + '</strong><div>' + e(card.back) + '</div></div><div class="quiz-next"><button class="btn btn-primary" data-action="review-next">下一張 →</button></div>') + '</div>';
+        } else if (card.kind === 'open') {
+          body = '<div class="panel review-card review-open">' + head + '<div class="quiz-prompt">' + e(card.front) + '</div>' +
+            (st.revealed ? openReveal(card, st.openText) + '<p class="muted">對照要點誠實自評：漏掉關鍵要點就選「不會」或「模糊」。</p>' + gradeButtons(card.id) :
+              openHint(card) + '<label class="open-label" for="review-open-text">先寫下你的答案</label><textarea id="review-open-text" class="open-text" rows="5" maxlength="4000" placeholder="用自己的話寫，條列也可以。">' + e(st.openText) + '</textarea>' +
+              '<p class="muted">只留在這個畫面，換卡就清掉。</p><button class="btn btn-primary" data-action="review-reveal">對照要點與解答</button>') + '</div>';
         } else {
           body = '<div class="panel review-card">' + head + '<div class="quiz-prompt">' + e(card.front) + '</div>' + texBlock(card.tex) +
             (st.revealed ? '<div class="review-answer">' + e(card.back) + '</div><p class="muted">誠實自評：說不出來就選「不會」，它會很快再出現。</p>' + gradeButtons(card.id) :
@@ -299,6 +304,30 @@
     }
     function buttonish(url, label, active) { return '<a class="btn ' + (active ? 'btn-primary' : 'btn-muted') + '" href="' + e(url) + '">' + e(label) + '</a>'; }
 
+    /* ---------- 開放題：寫答案 → 對照要點 → 自評 ---------- */
+    function openHint(card) {
+      return card.hint ? '<details class="open-hint"><summary>提示</summary><p>' + e(card.hint) + '</p></details>' : '';
+    }
+    function openReveal(card, text) {
+      var mine = String(text || '').trim();
+      return (mine ? '<div class="open-mine"><strong>你的答案</strong><p>' + e(mine) + '</p></div>' : '<p class="muted">這次沒有寫答案。</p>') +
+        (card.keys && card.keys.length ? '<div class="open-keys"><strong>對照要點</strong><ul>' + card.keys.map(function (k) { return '<li>' + e(k) + '</li>'; }).join('') + '</ul></div>' : '') +
+        '<div class="review-answer"><strong>參考解答</strong><p>' + e(card.back) + '</p></div>';
+    }
+    function openSection(l) {
+      var list = cards.filter(function (c) { return c.kind === 'open' && c.lesson === l.id; });
+      if (!list.length) return '';
+      return '<section class="reading-block open-block" id="lesson-open"><h2>開放題：說出為什麼</h2>' +
+        '<p class="muted">沒有選項。先用自己的話寫下答案，再對照要點和參考解答自評；自評會排進間隔複習。答案只留在這個畫面。</p>' +
+        list.map(function (c, i) {
+          var tid = 'open-text-' + i;
+          return '<div class="open-item" data-open-card="' + e(c.id) + '"><p class="open-q"><strong>' + (i + 1) + '.</strong> ' + e(c.front) + '</p>' + openHint(c) +
+            '<label class="sr-only" for="' + tid + '">第 ' + (i + 1) + ' 題我的答案</label><textarea id="' + tid + '" class="open-text" rows="4" maxlength="4000" placeholder="先寫下你的答案"></textarea>' +
+            '<div class="open-actions"><button type="button" class="btn btn-primary" data-action="open-reveal" data-card="' + e(c.id) + '">對照要點與解答</button></div>' +
+            '<div class="open-result" hidden></div></div>';
+        }).join('') + '</section>';
+    }
+
     /* ---------- ③ 一句話解釋 ---------- */
     function explainSection(l) {
       var note = store.data.notes[l.id];
@@ -327,21 +356,31 @@
         var id = b.dataset.card;
         rate(id, b.dataset.grade);
         if (/^check:/.test(id)) introducePage(Number(id.split(':')[1]));
-        if (st.reviewId === id) { st.reviewId = null; st.revealed = false; st.picked = null; }
+        if (st.reviewId === id) { st.reviewId = null; st.revealed = false; st.picked = null; st.openText = ''; }
         var block = b.closest('.rate-block');
         if (block) { block.outerHTML = rateBlock(id, block.querySelector('strong').textContent); ctx.toast('已排入複習：' + L.GRADE_LABELS[b.dataset.grade]); }
         else rerender();
         ctx.refreshChrome();
         return true;
       }
-      if (act === 'review-reveal') { st.revealed = true; rerender(); return true; }
+      if (act === 'review-reveal') { captureOpen(); st.revealed = true; rerender(); return true; }
+      if (act === 'open-reveal') {
+        var item = b.closest('.open-item'), oc = byId[b.dataset.card];
+        if (!item || !oc) return true;
+        var res = item.querySelector('.open-result'), ta = item.querySelector('textarea');
+        res.innerHTML = openReveal(oc, ta ? ta.value : '') + rateBlock(oc.id, '對照之後，你剛才答得出來嗎？');
+        res.hidden = false;
+        if (ta) ta.readOnly = true;
+        b.closest('.open-actions').remove();
+        return true;
+      }
       if (act === 'review-pick' && st.picked === null) {
         st.picked = Number(b.dataset.index);
         var card = byId[st.reviewId];
         rate(card.id, st.picked === card.correct ? 'good' : 'again');
         rerender(); ctx.refreshChrome(); return true;
       }
-      if (act === 'review-next') { st.reviewSalt = ctx.newSalt(); st.reviewId = null; st.revealed = false; st.picked = null; rerender(); return true; }
+      if (act === 'review-next') { st.reviewSalt = ctx.newSalt(); st.reviewId = null; st.revealed = false; st.picked = null; st.openText = ''; rerender(); return true; }
       if (act === 'introduce-group') {
         var n = store.introduce(chapterCardIds(b.dataset.group), now());
         ctx.toast('已加入 ' + n + ' 張卡片'); st.reviewId = null; rerender(); ctx.refreshChrome(); return true;
@@ -386,9 +425,13 @@
       if (st.revealed && /^[123]$/.test(ev.key)) { ev.preventDefault(); return L.GRADES[Number(ev.key) - 1]; }
       return false;
     }
+    function captureOpen() {
+      var ta = document.getElementById('review-open-text');
+      if (ta) st.openText = ta.value;
+    }
     function keyAction(action, rerender) {
-      if (action === 'reveal') st.revealed = true;
-      else { rate(st.reviewId, action); st.reviewId = null; st.revealed = false; st.picked = null; ctx.refreshChrome(); }
+      if (action === 'reveal') { captureOpen(); st.revealed = true; }
+      else { rate(st.reviewId, action); st.reviewId = null; st.revealed = false; st.picked = null; st.openText = ''; ctx.refreshChrome(); }
       rerender();
     }
 
@@ -396,7 +439,7 @@
       store: store, cards: cards, byId: byId,
       dueCount: dueCount, nextStep: nextStep, stepBar: stepBar,
       lessonMastery: lessonMastery, chapterMastery: chapterMastery, pctText: pctText,
-      introduceLesson: introduceLesson, rateQuiz: rateQuiz, quizRecord: quizRecord, rateBlock: rateBlock,
+      introduceLesson: introduceLesson, rateQuiz: rateQuiz, quizRecord: quizRecord, rateBlock: rateBlock, openSection: openSection,
       pretest: pretest, review: review, mixed: mixed, path: path, sheet: sheet,
       explainSection: explainSection, watchExplain: watchExplain, typeset: typeset,
       onClick: onClick, onKey: onKey, keyAction: keyAction,
