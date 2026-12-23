@@ -348,6 +348,14 @@ export function createRenderer(canvas, reduced) {
       const fight = S.stage === 'boss' || S.stage === 'boss2';
       if (fight && B.phase >= 3 && rnd() < dt * 14) spark(B.x + (rnd() - 0.5) * 90, B.y - 20 - rnd() * 70, 1, [255, 170, 90], 90, 0.6, 2, 200);
       if (fight && B.plant.v > OV - 0.12 && B.plant.dv > 0 && B.plant.ctrl <= 0 && rnd() < dt * 60) spark(B.x + (rnd() - 0.5) * 100, B.y - 30 - rnd() * 60, 1, C.danger, 160, 0.4, 2.5);
+      if (S.stage === 'collapse' || S.stage === 'collapse2') {   // 垮掉的節拍：電容一顆顆爆、兩肩落地、最後一聲悶響
+        const marks = [0.6, 0.9, 1.0, 1.2, 1.5, 1.8, 2.3], k = R.colK || 0;
+        if (k < marks.length && S.stageT >= marks[k]) {
+          R.colK = k + 1; const last = k === marks.length - 1, side = k === 2 ? -1 : k === 4 ? 1 : 0;
+          const x = B.x + (side ? side * 90 : (rnd() - 0.5) * 70), y = side ? B.y + 10 : last ? B.y : B.y - 90;
+          ring(x, y, 8, last ? 260 : side ? 110 : 70, last ? 0.7 : 0.4, last ? [200, 200, 210] : [255, 220, 170], last ? 10 : 6); spark(x, y, last ? 50 : 24, last ? [170, 170, 180] : [255, 200, 120], last ? 260 : 300, 0.9, 3, 400); R.shake = Math.max(R.shake, last ? 16 : side ? 12 : 7);
+        }
+      } else R.colK = 0;
       if ((S.stage === 'collapse' || S.stage === 'collapse2') && S.stageT < 2.6 && rnd() < dt * 50) { spark(B.x + (rnd() - 0.5) * 120, B.y - 90 + rnd() * 100, 1, rnd() < 0.5 ? [255, 200, 120] : [180, 180, 190], 200, 0.9, 3, 500); if (rnd() < 0.2) ring(B.x + (rnd() - 0.5) * 100, B.y - 40 + (rnd() - 0.5) * 80, 4, 40, 0.3, [255, 220, 170], 3); }
       if ((S.stage === 'collapse' || S.stage === 'collapse2') && S.stageT > 2.6 && rnd() < dt * 8) R.parts.push({x: B.x + (rnd() - 0.5) * 200, y: B.y - 160 + rnd() * 60, vx: 0, vy: 26, life: 2.4, max: 2.4, size: 1.3, col: [150, 160, 180], grav: 0});
     }
@@ -413,9 +421,9 @@ export function createRenderer(canvas, reduced) {
     // 裝備外觀
     if (p.gear === 'cap') for (let i = 0; i < 3; i++) { const a = t * 2.2 + i * TAU / 3, x = Math.cos(a) * 21, y = Math.sin(a) * 9 - 4; g.fillStyle = '#05070b'; g.fillRect(x - 3.4, y - 5.4, 6.8, 10.8); g.fillStyle = rgba(C.gold, 1); g.fillRect(x - 2.4, y - 4.4, 4.8, 8.8); g.fillStyle = '#fff'; g.fillRect(x - 2.4, y - 2, 4.8, 1.4); }
     if (p.gear === 'coil') { g.strokeStyle = rgba(C.control, 0.9); g.lineWidth = 2; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(0, -14 - i * 3.4 + Math.sin(t * 5 + i) * 0.8, 8 - i * 1.6, 2.6, 0, 0, TAU); g.stroke(); } }
-    // 護盾：頭 0.4 秒金邊 = 完美格擋的時機
+    // 護盾：頭 0.5 秒金邊 = 完美格擋的時機
     if (p.shieldT > 0) {
-      const perfect = p.gear === 'cap' || S.t - p.shieldAt <= 0.4, col = perfect ? C.gold : C.shield, k = p.shieldT / 0.9;
+      const perfect = p.gear === 'cap' || S.t - p.shieldAt <= 0.5, col = perfect ? C.gold : C.shield, k = p.shieldT / (p.shieldDur || 0.9);
       g.globalCompositeOperation = 'lighter'; const sg = g.createRadialGradient(0, -2, 6, 0, -2, 24); sg.addColorStop(0, rgba(col, 0.05)); sg.addColorStop(0.8, rgba(col, 0.35)); sg.addColorStop(1, rgba(col, 0)); g.fillStyle = sg; g.beginPath(); g.arc(0, -2, 24, 0, TAU); g.fill(); g.globalCompositeOperation = 'source-over';
       g.strokeStyle = rgba(col, 0.95); g.lineWidth = perfect ? 3.4 : 2; g.beginPath(); for (let i = 0; i <= 6; i++) { const a = i / 6 * TAU + t * 1.5; i ? g.lineTo(Math.cos(a) * 22, Math.sin(a) * 22 - 2) : g.moveTo(Math.cos(a) * 22, Math.sin(a) * 22 - 2); } g.stroke();
       g.strokeStyle = rgba(C.white, 0.8); g.lineWidth = 1.2; g.beginPath(); g.arc(0, -2, 22, -Math.PI / 2, -Math.PI / 2 + TAU * k); g.stroke();
@@ -530,7 +538,7 @@ export function createRenderer(canvas, reduced) {
       for (const a of B.acts) if (a.type === 'oc' && !a.fired) {
         const kk = a.t / a.dur, left = a.dur - a.t;
         g.strokeStyle = rgba(C.cur, 0.15 + kk * 0.5); g.lineWidth = 1 + kk * 7; g.lineCap = 'round'; g.beginPath(); g.moveTo(B.x, B.y - 100); g.lineTo(p.x, p.y); g.stroke(); g.lineCap = 'butt';
-        if (left < 1.5) { const rr = 16 + left / 1.5 * 70; g.strokeStyle = rgba(C.shield, 0.4); g.lineWidth = 1.6; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); g.strokeStyle = rgba(left < 0.4 ? C.gold : C.shield, 0.95); g.lineWidth = left < 0.4 ? 4.5 : 3; g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke(); }
+        if (left < 1.5) { const rr = 16 + left / 1.5 * 70; g.strokeStyle = rgba(C.shield, 0.4); g.lineWidth = 1.6; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); g.strokeStyle = rgba(left < 0.5 ? C.gold : C.shield, 0.95); g.lineWidth = left < 0.5 ? 4.5 : 3; g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke(); }
       }
     }
     for (const e of S.enemies) if (e.kind === 'sentry') {   // 哨兵射程：站在圈外就打不到
@@ -539,7 +547,7 @@ export function createRenderer(canvas, reduced) {
     }
     for (const e of S.enemies) if (e.kind === 'sentry' && e.state === 'ramp' && Math.hypot(e.x - p.x, e.y - p.y) <= SENTRY_RANGE) {
       g.strokeStyle = rgba(C.cur, 0.15 + e.cur * 0.5); g.lineWidth = 1 + e.cur * 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(e.x, e.y - 14); g.lineTo(p.x, p.y); g.stroke(); g.lineCap = 'butt';
-      if (e.t < 1.5) { const rr = 16 + e.t / 1.5 * 70; g.strokeStyle = rgba(e.t < 0.4 ? C.gold : C.shield, 0.95); g.lineWidth = e.t < 0.4 ? 4.5 : 3; g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke(); g.strokeStyle = rgba(C.shield, 0.4); g.lineWidth = 1.6; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
+      if (e.t < 1.5) { const rr = 16 + e.t / 1.5 * 70; g.strokeStyle = rgba(e.t < 0.5 ? C.gold : C.shield, 0.95); g.lineWidth = e.t < 0.5 ? 4.5 : 3; g.beginPath(); g.arc(p.x, p.y, rr, 0, TAU); g.stroke(); g.strokeStyle = rgba(C.shield, 0.4); g.lineWidth = 1.6; g.beginPath(); g.arc(p.x, p.y, 16, 0, TAU); g.stroke(); }
     }
     // 角色（依 y 排序，首領當成站在自己的 y）
     const ents = S.enemies.map(e => ({y: e.y, f: () => drawEnemy(e, S)}));

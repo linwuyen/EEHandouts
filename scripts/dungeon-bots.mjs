@@ -1,6 +1,7 @@
 /* 《過衝巨像》的自動玩家：node scripts/dungeon-bots.mjs [每種跑幾個種子，預設 40]
  * dps    ：不理機制，貼臉一直放功率（應該輸）
  * reader ：會看預兆，但所有判斷晚 250 ms、按鍵時機有 ±70 ms 誤差（幾次內應該贏）
+ * 初見   ：同一個 reader，但晚 450 ms、誤差 ±180 ms、每次預兆有 25% 沒注意到（粗略代表第一次玩的人）
  * 再讓 reader 帶每件裝備打強化版，和不帶裝備比較。
  * 這只能說明機制與數值站得住，不能說明人玩起來興不興奮。 */
 import {createSim, step, retry, canCast, DT, OV, SKILLS, ROOMS} from '../game/dungeon/sim.js';
@@ -24,7 +25,7 @@ export function observe(S) {
 }
 
 export function makeBot(kind, opts = {}) {
-  const lat = Math.round((opts.latency ?? 0.25) / DT), sigma = opts.sigma ?? 0.07, rng = rngOf(opts.seed ?? 7), buf = [];
+  const lat = Math.round((opts.latency ?? 0.25) / DT), sigma = opts.sigma ?? 0.07, rng = rngOf(opts.seed ?? 7), buf = [], lag = opts.inputLag ?? 0, miss = opts.miss ?? 0;   // inputLag：瀏覽器測試裡觸控事件本身的延遲，提早按來抵銷
   const plan = {step: null, rel: null, trip: null};   // 每個預兆只決定一次按鍵時刻
   const done = new Set();
   return function bot(S) {
@@ -66,16 +67,16 @@ export function makeBot(kind, opts = {}) {
     }
     input.x = mx; input.y = my;
     // ---- 技能時機 ----
-    const mark = (key, at, lead) => { const id = key + Math.round(at * 10); if (!done.has(id) && plan[key]?.id !== id) plan[key] = {id, t: at - lead + gauss(rng) * sigma}; };
+    const mark = (key, at, lead) => { const id = key + Math.round(at * 10); if (!done.has(id) && plan[key]?.id !== id) { if (rng() < miss) done.add(id); else plan[key] = {id, t: at - lead - lag + gauss(rng) * sigma}; } };   // miss：沒注意到這次預兆
     if (o.step !== null) mark('step', o.step, 0.03);
     if (o.rel !== null) mark('rel', o.rel, 0.03);
-    if (o.trip !== null) mark('trip', o.trip, 0.2);
+    if (o.trip !== null) mark('trip', o.trip, gear === 'cap' ? 0.7 : 0.2);
     const due = key => plan[key] && S.t >= plan[key].t;
     const fin = key => { done.add(plan[key].id); plan[key] = null; };
     for (const key of ['step', 'rel']) if (due(key)) {
-      if (S.t > plan[key].t + 0.5) fin(key);
+      if (S.t > plan[key].t + (gear === 'cap' ? 0.9 : 0.5)) fin(key);
       else if (canCast(S, 'control')) { input.cast.control = true; fin(key); }
-      else if (gear === 'cap' && canCast(S, 'shield') && S.t >= plan[key].t + 0.45) { input.cast.shield = true; fin(key); }   // 反射電容：沒控制就拿盾吃電弧
+      else if (gear === 'cap' && canCast(S, 'shield') && S.t >= plan[key].t + 0.1) { input.cast.shield = true; fin(key); }   // 反射電容：沒控制就拿盾吃電弧
     }
     if (due('trip')) { if (S.t > plan.trip.t + 0.3) fin('trip'); else if (canCast(S, 'shield')) { input.cast.shield = true; fin('trip'); } }
     if (o.v > OV - 0.04 && o.dv > 0.1 && o.ctrl <= 0 && p.shieldT <= 0 && canCast(S, 'shield') && !input.cast.shield && !(plan.trip && plan.trip.t - S.t < 1.5)) input.cast.shield = true;   // 眼看要越線
@@ -153,12 +154,13 @@ if (typeof process !== 'undefined' && import.meta.url === 'file://' + process.ar
   console.log('== 第一次首領（每個種子最多 5 次嘗試）==');
   show('只輸出 dps', summarize('dps', n));
   show('看預兆 reader (250ms)', summarize('reader', n));
-  show('新手 reader (400ms,±160)', summarize('reader', n, {bot: {latency: 0.4, sigma: 0.16}}));
+  const NEW = {latency: 0.45, sigma: 0.18, miss: 0.25};
+  show('初見 (450ms,±180,漏25%)', summarize('reader', n, {bot: NEW}));
   console.log('== 強化版首領 ==');
   show('reader 不帶裝備', summarize('reader', n, {start: 'boss2'}));
   for (const g of ['cap', 'coil', 'boots']) show('reader + ' + g, summarize('reader', n, {start: 'boss2', gear: g}));
-  show('新手 + cap', summarize('reader', n, {start: 'boss2', gear: 'cap', bot: {latency: 0.4, sigma: 0.16}}));
-  show('新手 + coil', summarize('reader', n, {start: 'boss2', gear: 'coil', bot: {latency: 0.4, sigma: 0.16}}));
-  show('新手 + boots', summarize('reader', n, {start: 'boss2', gear: 'boots', bot: {latency: 0.4, sigma: 0.16}}));
-  show('新手 不帶裝備', summarize('reader', n, {start: 'boss2', bot: {latency: 0.4, sigma: 0.16}}));
+  show('初見 + cap', summarize('reader', n, {start: 'boss2', gear: 'cap', bot: NEW}));
+  show('初見 + coil', summarize('reader', n, {start: 'boss2', gear: 'coil', bot: NEW}));
+  show('初見 + boots', summarize('reader', n, {start: 'boss2', gear: 'boots', bot: NEW}));
+  show('初見 不帶裝備', summarize('reader', n, {start: 'boss2', bot: NEW}));
 }

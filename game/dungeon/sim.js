@@ -6,16 +6,16 @@ export const ROOMS = {boss: {y0: 40, y1: 640, cx: 180, cy: 300}, r2: {y0: 700, y
 export const SKILLS = {
   power: {name: '功率', cost: 35, cd: 7, line: '爆發一擊，接著連射三秒'},
   control: {name: '控制', cost: 30, cd: 6, dur: 0.9, line: '壓住正要暴衝的波形'},
-  shield: {name: '保護', cost: 25, cd: 5, dur: 0.9, perfect: 0.4, line: '擋下一擊，抓準會反彈'},
+  shield: {name: '保護', cost: 25, cd: 5, dur: 0.9, perfect: 0.5, line: '擋下一擊，抓準會反彈'},
 };
 export const GEAR = [
-  {id: 'cap', name: '反射電容', glyph: '◈', hue: 'gold', line: '格擋必定完美，還重置功率'},
+  {id: 'cap', name: '反射電容', glyph: '◈', hue: 'gold', line: '護盾加長，擋到就完美反彈'},
   {id: 'coil', name: '阻尼線圈', glyph: '◎', hue: 'violet', line: '控制拉長，期間傷害加倍'},
   {id: 'boots', name: '接地長靴', glyph: '⏚', hue: 'green', line: '站進重場：免傷、充能、火力加倍'},
 ];
 export const CAUSE = {slam: '重錘', burst: '過衝電弧', oc: '過流爆發', heavy: '重場', beam: '匯流排光束', bite: '碎屑蟲', sentry: '哨兵爆發', spring: '彈簧衛士電弧'};
 export const SENTRY_RANGE = 170;
-const HP1 = 12500, HP2 = 9500, KICK = 0.0105, RANGE = 250, NEAR = 140;
+const HP1 = 10500, HP2 = 8000, KICK = 0.0105, RANGE = 250, NEAR = 140;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const dist = (ax, ay, bx, by) => Math.hypot(ax - bx, ay - by);
 
@@ -139,7 +139,7 @@ function damagePlayer(S, amt, cause, heavy, src) {
   }
   p.hp -= amt; p.hurtT = 0.35; S.stats.dmgTaken[cause] = (S.stats.dmgTaken[cause] || 0) + amt; S.tryDmg[cause] = (S.tryDmg[cause] || 0) + amt;
   ev(S, 'hurt', {amt, cause, heavy: !!heavy});
-  if (heavy && S.t - p.shieldAt < 2.2 && S.t - p.shieldAt > SKILLS.shield.dur) { S.stats.shieldMiss++; popup(S, '太早', p.x, p.y - 26, 'bad'); }
+  if (heavy && S.t - p.shieldAt < 2.6 && S.t - p.shieldAt > (p.shieldDur || SKILLS.shield.dur)) { S.stats.shieldMiss++; popup(S, '太早', p.x, p.y - 26, 'bad'); }
   if (p.hp <= 0) { p.hp = 0; S.deathCause = cause; S.fight = S.stage; S.stage = 'dead'; S.deadT = 0; S.stats.deaths++; ev(S, 'dead', {cause, bossFrac: S.boss ? Math.max(0, S.boss.hp / S.boss.maxHp) : null, phase: S.boss ? S.boss.phase : 0}); }
   return 'hit';
 }
@@ -171,7 +171,7 @@ function tryCast(S, k) {
     const dur = p.gear === 'coil' ? 3.4 : K.dur; p.lastCtrl = S.t;
     if (S.boss) S.boss.plant.ctrl = dur;
     for (const e of S.enemies) { if (e.plant) e.plant.ctrl = dur; else if (e.kind === 'crawler' && dist(p.x, p.y, e.x, e.y) < 150) e.stun = 1.6; }
-  } else { p.shieldT = K.dur; p.shieldAt = S.t; }
+  } else { p.shieldT = p.shieldDur = p.gear === 'cap' ? 1.6 : K.dur; p.shieldAt = S.t; }
   p.en -= K.cost; p.cd[k] = k === 'control' && p.gear === 'coil' ? 4.5 : K.cd; S.stats.casts[k]++;
   ev(S, 'cast', {skill: k, x: p.x, y: p.y});
 }
@@ -225,6 +225,7 @@ function startBoss(S, enh) {
   S.attempts[enh ? 'boss2' : 'boss']++; S.fightT0 = S.t; S.tryDmg = {};
   ev(S, enh ? 'boss2Intro' : 'bossIntro');
 }
+const hurtScale = B => B.enh ? 1 : [0.6, 0.8, 1][B.phase - 1];   // 第一次的首領前段比較手下留情，後段才是牆
 const scriptOf = B => (B.enh ? SCRIPT2 : SCRIPT)[B.phase];
 
 function hitBoss(S, dmg, src) {
@@ -238,7 +239,7 @@ function hitBoss(S, dmg, src) {
   if (B.hp <= 0) { B.hp = 0; bossDown(S); }
   else if (B.phase <= th.length && B.hp <= B.maxHp * th[B.phase - 1]) {
     B.phase++; B.acts.length = 0; S.haz.length = 0; B.zones = null; B.cur = 0; B.judge = null; B.trans = 2.4; B.clock = 0; B.li = 0; B.stun = 0;
-    P.L = 0; P.r = 1; P.i = 0; p.hp = Math.min(p.maxHp, p.hp + 20);
+    P.L = 0; P.r = 1; P.i = 0; p.hp = Math.min(p.maxHp, p.hp + 30);
     ev(S, 'phase', {n: B.phase, enh: B.enh});
   }
 }
@@ -251,7 +252,7 @@ function bossDown(S) {
 }
 
 function addSlam(S, x, y, r, delay, dmg) { S.haz.push({kind: 'slam', x: clamp(x, WALL + 10, W - WALL - 10), y: clamp(y, ROOMS.boss.y0 + 10, ROOMS.boss.y1 - 10), r, t: 0, at: delay, dmg}); ev(S, 'slamTele', {x, y, r, delay}); }
-function slamAtPlayer(S, B) { const p = S.p, big = B.phase >= 3 || B.enh; addSlam(S, p.x + (p.moving ? p.fx * 14 : 0), p.y + (p.moving ? p.fy * 14 : 0), big ? 50 : 44, 0.9, big ? 24 : 20); }
+function slamAtPlayer(S, B) { const p = S.p, big = B.phase >= 3 || B.enh; addSlam(S, p.x + (p.moving ? p.fx * 14 : 0), p.y + (p.moving ? p.fy * 14 : 0), big ? 50 : 44, 0.9, big ? 22 : 20); }
 
 function startAct(S, B, type, arg) {
   const p = S.p;
@@ -281,7 +282,7 @@ function stepActs(S, B) {
       if (a.t >= t0 + a.hold + 0.6) a.done = true;
     } else if (a.type === 'oc') {
       B.cur = Math.min(1, a.t / a.dur);
-      if (a.t >= a.dur && !a.fired) { a.fired = true; const res = damagePlayer(S, 55, 'oc', true, B); ev(S, 'ocBlast', {res, x: p.x, y: p.y}); }
+      if (a.t >= a.dur && !a.fired) { a.fired = true; const res = damagePlayer(S, 45 * hurtScale(B), 'oc', true, B); ev(S, 'ocBlast', {res, x: p.x, y: p.y}); }
       if (a.fired) { B.cur = Math.max(0, 1 - (a.t - a.dur) * 4); if (a.t >= a.dur + 0.7) { a.done = true; B.cur = 0; } }
     } else if (a.type === 'load') {
       const Z = B.zones;
@@ -317,7 +318,7 @@ function stepBoss(S) {
   if (P.v > OV) {
     if (P.dv <= 0 && !B.fired) {
       B.fired = true; if (B.judge) B.judge.burst = true;
-      const far = dist(p.x, p.y, B.x, B.y) > 200, dmg = (18 + 190 * (P.v - OV)) * (far ? 0.55 : 1);
+      const far = dist(p.x, p.y, B.x, B.y) > 200, dmg = (18 + 190 * (P.v - OV)) * (far ? 0.55 : 1) * hurtScale(B);
       const res = damagePlayer(S, dmg, 'burst', true, B); ev(S, 'burst', {power: P.v - OV, res, dmg});
     }
   } else if (P.v < OV - 0.03) B.fired = false;

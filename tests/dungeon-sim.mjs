@@ -57,7 +57,7 @@ assert.equal(a.S.stage, 'end', '自動玩家能從進場打到結算');
 assert.equal(a.S.t, b.S.t); assert.equal(a.S.p.hp, b.S.p.hp); assert.deepEqual(a.S.stats, b.S.stats);
 for (const st of ['w1', 'w1done', 'walk', 'w2', 'w2done', 'bossIntro', 'boss', 'collapse', 'loot', 'boss2Intro', 'boss2', 'collapse2']) assert.ok(a.seen.has(st), '經過階段 ' + st);
 assert.equal(a.S.p.gear, 'coil'); assert.ok(a.S.p.skills.control && a.S.p.maxEn === 100);
-assert.ok(a.S.stats.kill1 > 120 && a.S.stats.kill1 < 300, '第一次首領約三分鐘：' + a.S.stats.kill1.toFixed(0) + ' s');
+assert.ok(a.S.stats.kill1 > 90 && a.S.stats.kill1 < 300, '第一次首領約三分鐘：' + a.S.stats.kill1.toFixed(0) + ' s');
 assert.ok(a.S.stats.kill2 < a.S.stats.kill1 * 0.7, '帶裝備回打明顯更快');
 
 // ---- 倒下後從首領門口重來，不必重打小怪 ----
@@ -71,20 +71,20 @@ assert.ok(a.S.stats.kill2 < a.S.stats.kill1 * 0.7, '帶裝備回打明顯更快'
 }
 
 // ---- 三種自動玩家 ----
-const N = 14;
+const N = 14, NEW = {latency: 0.45, sigma: 0.18, miss: 0.25};   // NEW：粗略代表第一次玩的人
 const dps = summarize('dps', N, {maxTries: 3});
 assert.equal(dps.winRate, 0, '不理機制只輸出：一定輸');
 const reader = summarize('reader', N);
 assert.ok(reader.winRate >= 0.9, '看預兆、慢 250 ms 的玩家幾次內會贏：' + reader.winRate);
-assert.ok(reader.time > 120 && reader.time < 240, '第一次首領擊殺時間：' + reader.time.toFixed(0));
-const novice = summarize('reader', N, {bot: {latency: 0.4, sigma: 0.16}});
+assert.ok(reader.time > 90 && reader.time < 240, '第一次首領擊殺時間：' + reader.time.toFixed(0));
+const novice = summarize('reader', N, {bot: NEW});
 assert.ok(novice.deaths > reader.deaths && novice.deaths >= N * 0.4, '反應慢的玩家比較常倒：' + novice.deaths + ' vs ' + reader.deaths);
 const late = Object.entries(novice.phases).filter(([k]) => k >= 2).reduce((s, [, v]) => s + v, 0);
 assert.ok(late >= novice.deaths * 0.7, '倒下多半在後段：' + JSON.stringify(novice.phases));
-const bare = summarize('reader', N, {start: 'boss2'}), bareNovice = summarize('reader', N, {start: 'boss2', bot: {latency: 0.4, sigma: 0.16}});
+const bare = summarize('reader', N, {start: 'boss2'}), bareNovice = summarize('reader', N, {start: 'boss2', bot: NEW});
 const mix = {};
 for (const g of GEAR) {
-  const r = summarize('reader', N, {start: 'boss2', gear: g.id}), rn = summarize('reader', N, {start: 'boss2', gear: g.id, bot: {latency: 0.4, sigma: 0.16}});
+  const r = summarize('reader', N, {start: 'boss2', gear: g.id}), rn = summarize('reader', N, {start: 'boss2', gear: g.id, bot: NEW});
   assert.ok(r.winRate >= bare.winRate && r.time < bare.time * 0.85, g.name + ' 讓強化版明顯更快：' + r.time.toFixed(0) + ' vs ' + bare.time.toFixed(0));
   assert.ok(rn.winRate > bareNovice.winRate + 0.2, g.name + ' 讓反應慢的玩家也打得過：' + rn.winRate + ' vs ' + bareNovice.winRate);
   mix[g.id] = r;
