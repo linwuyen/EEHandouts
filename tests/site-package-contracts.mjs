@@ -62,6 +62,10 @@ try {
   assert.deepEqual(files.filter(f => f.startsWith('game/') && /(^|\/)(tests?|node_modules)\/|\.mjs$/.test(f)), [], 'game ships no tests or tooling');
   assert.match(readFileSync(join(site, 'game/phase0.html'), 'utf8'), /<meta name="robots" content="noindex">[\s\S]*測試中/, 'the test page is labelled and not indexed');
   for (const f of files.filter(f => f.endsWith('.html') && !f.startsWith('game/'))) assert.doesNotMatch(readFileSync(join(site, f), 'utf8'), /game\/phase0|phase0\.html/, f + ' must not link to the test page');
+  // The burst prototype ships with the game folder but stays unlisted: labelled, not indexed, linked from nowhere.
+  for (const f of ['index.html', 'main.js', 'round.js', 'level.js', 'pilot.js', 'render.js', 'audio.js']) assert.ok(has.has('game/burst/' + f), 'burst prototype file: ' + f);
+  assert.match(readFileSync(join(site, 'game/burst/index.html'), 'utf8'), /<meta name="robots" content="noindex">[\s\S]*原型/, 'the prototype is labelled and not indexed');
+  for (const f of files.filter(f => f.endsWith('.html') && !f.startsWith('game/burst/'))) assert.doesNotMatch(readFileSync(join(site, f), 'utf8'), /game\/burst|burst\//, f + ' must not link to the prototype');
   assert.ok(has.has('vendor/clang-licenses/README.txt') && files.filter(f => f.startsWith('vendor/clang-licenses/')).length >= 14, 'third-party licences ship with the compiler');
   const published = readFileSync('scripts/check-published-head.sh', 'utf8').match(/for asset in ([\s\S]*?); do/)[1].split(/[\s\\]+/).filter(Boolean);
   for (const f of published) assert.ok(has.has(f), 'post-deploy check expects ' + f);
