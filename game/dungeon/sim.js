@@ -252,7 +252,7 @@ function bossDown(S) {
 }
 
 function addSlam(S, x, y, r, delay, dmg) { S.haz.push({kind: 'slam', x: clamp(x, WALL + 10, W - WALL - 10), y: clamp(y, ROOMS.boss.y0 + 10, ROOMS.boss.y1 - 10), r, t: 0, at: delay, dmg}); ev(S, 'slamTele', {x, y, r, delay}); }
-function slamAtPlayer(S, B) { const p = S.p, big = B.phase >= 3 || B.enh; addSlam(S, p.x + (p.moving ? p.fx * 14 : 0), p.y + (p.moving ? p.fy * 14 : 0), big ? 50 : 44, 0.9, big ? 22 : 20); }
+function slamAtPlayer(S, B) { const p = S.p, big = B.phase >= 3 || B.enh; addSlam(S, p.x + (p.moving ? p.fx * 14 : 0), p.y + (p.moving ? p.fy * 14 : 0), big ? 50 : 44, 0.9, B.enh ? 16 : big ? 22 : 20); }
 
 function startAct(S, B, type, arg) {
   const p = S.p;

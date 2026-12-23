@@ -314,7 +314,7 @@ export function createRenderer(canvas, reduced) {
       case 'pickup': { const col = e.kind === 'control' ? C.control : C.cur; for (let i = 0; i < 2; i++) ring(p.x, p.y, 10, 80 + i * 30, 0.5, col, 5); spark(p.x, p.y, 30, col, 220, 0.8, 3); R.got = e.kind === 'control' ? {title: '學會「控制」', sub: '壓住正要暴衝的波形', col, life: 3.4, max: 3.4} : {title: '大電容', sub: '能量上限提高', col, life: 3, max: 3}; return 0.05; }
       case 'drop': return 0;
       case 'dead': flash(C.danger, 0.5); shake(16); spark(p.x, p.y, 40, [255, 90, 80], 240, 0.9, 3); return 0.2;
-      case 'win': say('巨像再次倒下', '', C.gold, 3); return 0;
+      case 'win': return 0;
       case 'loot': return 0;
     }
     return 0;
