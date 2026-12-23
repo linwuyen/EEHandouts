@@ -45,6 +45,9 @@ jobs:
       - name: Prepare SHA-512-verified local PDF.js assets
         if: steps.freshness.outputs.current == 'true'
         run: bash scripts/prepare-pdfjs.sh
+      - name: Prepare the SHA-512-verified in-browser C compiler
+        if: steps.freshness.outputs.current == 'true'
+        run: node scripts/prepare-clang.mjs
       - name: Stamp exact verified SHA into the Pages artifact
         if: steps.freshness.outputs.current == 'true'
         env:

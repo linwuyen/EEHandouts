@@ -15,10 +15,14 @@ for (( i=1; i<=tries; i++ )); do
       index.html vendor/katex/katex.min.js vendor/katex/katex.min.css backup.html backup.js middle.html advanced.html advanced-models.js digital.html digital-data.js digital-control-data.js digital-measure-data.js digital-diagrams.js digital/labs.js digital/control/lab.js digital/measure/practice.js \
       workbench/opamp-step.html workbench/opamp-sine.html workbench/ee-opamp.js workbench/ee-opamp.css workbench/12_opamp_slew_rate/assets/opamp.js workbench/12_opamp_slew_rate/assets/opamp.css workbench/adc.html workbench/ee-adc.js workbench/adc-course.html workbench/ee-adc-course.css workbench/index.html workbench/topology.html workbench/ee-host.js \
       workbench/ee-topology-entry.js workbench/assets/learning/workspace-topology-ui.js \
-      workbench/assets/learning/model-contracts-v1.json workbench/source-manifest.json workbench/applications.html workbench/ee-applications-entry.js workbench/ee-applications-contract.js workbench/ee-applications.css workbench/assets/learning/topology-application-ui.js workbench/17_power_topology_control/app.js workbench/17_power_topology_control/style.css; do
+      workbench/assets/learning/model-contracts-v1.json workbench/source-manifest.json workbench/applications.html workbench/ee-applications-entry.js workbench/ee-applications-contract.js workbench/ee-applications.css workbench/assets/learning/topology-application-ui.js workbench/17_power_topology_control/app.js workbench/17_power_topology_control/style.css \
+      game/phase0.html game/phase0.js game/firmware/compiler-worker.js game/firmware/psu.h vendor/clang-licenses/README.txt game/vendor/clang/bundle.js game/vendor/clang/llvm-resources.tar.gz; do
       curl --fail --location --silent --show-error --connect-timeout 5 --max-time 12 \
         "$base/$asset?verified=$VERIFIED_SHA" -o /dev/null
     done
+    # The compiler core is about 22 MB, so it gets more time than the small assets.
+    curl --fail --location --silent --show-error --connect-timeout 5 --max-time 120 \
+      "$base/game/vendor/clang/llvm.core.wasm.gz?verified=$VERIFIED_SHA" -o /dev/null
     echo "::notice::Public Pages artifact and course/workbench assets verified for $VERIFIED_SHA"
     exit 0
   fi
