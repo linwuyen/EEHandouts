@@ -56,7 +56,7 @@ export function createSim(seed = 1, opts = {}) {
   if (opts.start === 'boss' || opts.start === 'boss2') {   // 自動玩家與測試用；試玩頁面沒有任何進入點
     S.enemies.length = 0; S.gates.g1 = S.gates.g2 = true; S.p.skills.control = true; S.p.maxEn = S.p.en = 100;
     S.p.x = 180; S.p.y = 600;
-    if (opts.start === 'boss2') { S.p.gear = opts.gear || null; startBoss(S, true); } else startBoss(S, false);
+    if (opts.start === 'boss2') { if (opts.gear) equip(S.p, opts.gear); startBoss(S, true); } else startBoss(S, false);
   }
   return S;
 }
@@ -208,7 +208,7 @@ function stepPlayer(S, input) {
   if (input.cast) for (const k of ['power', 'control', 'shield']) if (input.cast[k]) tryCast(S, k);
   p.atkT -= DT * (p.hasteT > 0 ? 2 : 1);
   const tg = nearestTarget(S, RANGE); p.target = tg;
-  if (tg && p.atkT <= 0) { p.atkT = 0.4; strike(S, tg, 9, 'auto'); }
+  if (tg && p.atkT <= 0) { p.atkT = 0.4; strike(S, tg, 9 * (p.atkMul || 1), 'auto'); }
   else if (p.atkT < 0) p.atkT = 0;
 }
 
@@ -225,7 +225,7 @@ function startBoss(S, enh) {
   S.attempts[enh ? 'boss2' : 'boss']++; S.fightT0 = S.t; S.tryDmg = {};
   ev(S, enh ? 'boss2Intro' : 'bossIntro');
 }
-const hurtScale = B => B.enh ? 1 : [0.6, 0.8, 1][B.phase - 1];   // 第一次的首領前段比較手下留情，後段才是牆
+const hurtScale = B => (B.enh ? [0.7, 0.85] : [0.6, 0.8, 1])[B.phase - 1];   // 第一次的首領前段比較手下留情，後段才是牆
 const scriptOf = B => (B.enh ? SCRIPT2 : SCRIPT)[B.phase];
 
 function hitBoss(S, dmg, src) {
@@ -374,6 +374,7 @@ export function step(S, input = {}) {
     case 'dead': S.deadT += DT; if (S.boss) { stepPlant(S.boss.plant, DT); S.boss.t += DT; } break;
     case 'collapse': case 'collapse2':
       stepPlayer(S, {x: input.x, y: input.y}); S.boss.t += DT;
+      if (S.stageT < 2.3) { const P = S.boss.plant; P.zeta = 0.03; P.r = 1; P.i = 0; P.dv += (S.rng() - 0.5) * 2.4; stepPlant(P, DT); P.v = clamp(P.v, 0.5, 1.7); }   // 垮掉前波形亂甩，然後拉平
       if (S.stageT >= 5.2) {
         if (S.stage === 'collapse') { S.stage = 'loot'; S.choices = GEAR.map(g => g.id); ev(S, 'loot'); }
         else { S.stage = 'end'; ev(S, 'win'); }
@@ -397,11 +398,14 @@ export function retry(S) {
   ev(S, 'retry');
 }
 
+// 穿上任何一件都順帶變壯一點（血量、普攻），打法的改變來自各件自己的效果
+function equip(p, gear) { p.gear = gear; p.maxHp = 130; p.hp = 130; p.atkMul = 1.3; }
+
 /** 掉寶三選一。 */
 export function choose(S, i) {
   if (S.stage !== 'loot' || !S.choices || !S.choices[i]) return;
-  const p = S.p; p.gear = S.choices[i]; S.choices = null;
-  Object.assign(p, {hp: p.maxHp, en: p.maxEn, cd: {power: 0, control: 0, shield: 0}});
+  const p = S.p; equip(p, S.choices[i]); S.choices = null;
+  Object.assign(p, {en: p.maxEn, cd: {power: 0, control: 0, shield: 0}});
   ev(S, 'equip', {gear: p.gear});
   startBoss(S, true);
 }

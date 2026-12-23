@@ -587,16 +587,16 @@ export function createRenderer(canvas, reduced) {
         g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(10, top + 18, bw * clamp(R.lagHp, 0, 1), 10);
         const hg = g.createLinearGradient(0, top + 18, 0, top + 28); hg.addColorStop(0, B.enh ? '#e0a0ff' : '#ff9a6a'); hg.addColorStop(1, B.enh ? '#7a2ac0' : '#c2281e'); g.fillStyle = hg; g.fillRect(10, top + 18, bw * hp, 10);
         g.fillStyle = 'rgba(0,0,0,0.7)'; for (const x of th) g.fillRect(10 + bw * x - 1, top + 17, 2, 12);
-        if (B.stun > 0) label('穩住中・傷害加深', B.enh ? 122 : 80, top + 7, 11, C.control, 'left');
+        if (B.stun > 0 && (S.stage === 'boss' || S.stage === 'boss2')) label('穩住中・傷害加深', B.enh ? 122 : 80, top + 7, 11, C.control, 'left');
       } else label(f.name, 10, top + 22, 13, '#e8f2ff', 'left');
       drawScope(S, top + 34);
     }
     // 下方：血量與能量（角色腳下也有一份）
-    const vy = vh - ui.safeBottom / R.scale - 20, vw = 128;
-    g.fillStyle = 'rgba(0,0,0,0.7)'; g.beginPath(); g.roundRect(26, vy - 18, vw + 4, 11, 4); g.fill(); g.beginPath(); g.roundRect(26, vy - 5, vw + 4, 8, 3); g.fill();
+    const vy = vh - ui.safeBottom / R.scale - 20, vw = 128 * p.maxHp / 100;
+    g.fillStyle = 'rgba(0,0,0,0.7)'; g.beginPath(); g.roundRect(26, vy - 18, vw + 4, 11, 4); g.fill(); g.beginPath(); g.roundRect(26, vy - 5, 132, 8, 3); g.fill();
     const hf = p.hp / p.maxHp; g.fillStyle = hf > 0.5 ? '#5fe07a' : hf > 0.25 ? '#ffc846' : '#ff5046'; g.fillRect(28, vy - 16, vw * hf, 7);
-    g.fillStyle = '#ffe26e'; g.fillRect(28, vy - 3, vw * (p.en / p.maxEn) * (p.maxEn / 100), 4);
-    g.fillStyle = 'rgba(0,0,0,0.6)'; for (const c of [25, 30, 35]) g.fillRect(28 + vw * c / 100, vy - 4, 1, 6);
+    g.fillStyle = '#ffe26e'; g.fillRect(28, vy - 3, 128 * p.en / 100, 4);
+    g.fillStyle = 'rgba(0,0,0,0.6)'; for (const c of [25, 30, 35]) g.fillRect(28 + 128 * c / 100, vy - 4, 1, 6);
     label('♥', 18, vy - 12, 11, '#ff7a70'); label('⚡', 18, vy - 1, 10, '#ffe26e');
     // 橫幅
     for (const [b, yy] of [[R.banner, vh * 0.36], [R.got, vh * 0.62]]) if (b) {
