@@ -2,6 +2,28 @@
 const FLAGS = ['-O1', '-nostdlib', '-Wall', '-I.', '-Wl,--no-entry', '-Wl,--export=control_step', 'user.c', '-o', 'firmware.wasm'];
 let clang = null, header = null;
 
+/* 編譯器的 .wasm 與 .tar 在伺服器上是 .gz。編譯器自己不知道這件事，
+ * 所以在載入它之前換掉 fetch：改抓 .gz，邊下載邊解開，再照原本的型別交回去。
+ * 有些伺服器會替 .gz 加上 Content-Encoding 而先解開，所以看開頭兩個位元組決定要不要解。 */
+const VENDOR = new URL('../vendor/clang/bundle.js', import.meta.url).href.replace(/bundle\.js$/, '');
+const plainFetch = self.fetch.bind(self);
+self.fetch = async (input, init) => {
+  const url = String(input instanceof Request ? input.url : input);
+  if (!url.startsWith(VENDOR) || !/\.(wasm|tar)$/.test(url)) return plainFetch(input, init);
+  if (typeof DecompressionStream !== 'function') throw new Error('這個瀏覽器不支援 DecompressionStream，無法解開編譯器');
+  const response = await plainFetch(url + '.gz', init);
+  if (!response.ok) throw new Error(url.slice(VENDOR.length) + '.gz: HTTP ' + response.status);
+  const reader = response.body.getReader(), first = await reader.read();
+  const replay = new ReadableStream({
+    start(controller) { if (first.done) controller.close(); else controller.enqueue(first.value); },
+    async pull(controller) { const next = await reader.read(); if (next.done) controller.close(); else controller.enqueue(next.value); },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+  const gzipped = !first.done && first.value[0] === 0x1f && first.value[1] === 0x8b;
+  return new Response(gzipped ? replay.pipeThrough(new DecompressionStream('gzip')) : replay,
+    {headers: {'content-type': url.endsWith('.wasm') ? 'application/wasm' : 'application/x-tar'}});
+};
+
 async function load(id) {
   if (!clang) {
     const [mod, psu] = await Promise.all([import('../vendor/clang/bundle.js'), fetch(new URL('./psu.h', import.meta.url)).then(r => {

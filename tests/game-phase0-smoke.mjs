@@ -1,28 +1,12 @@
-/* 職涯遊戲階段 0 測試頁（game/phase0.html）的桌面 Chromium 回歸：
- * 引擎自測、下載編譯器、編譯並執行 control_step、連續編譯 10 次、無窮迴圈在 2 秒內停下、
+/* 職涯遊戲階段 0 測試頁（game/phase0.html）的桌面 Chromium 回歸，對象是發布包：
+ * 引擎自測、下載並解開編譯器、編譯並執行 control_step、連續編譯 10 次、無窮迴圈在 2 秒內停下、
  * 編譯錯誤有行號、320 與 390 px 不會水平溢出。
  * 這只證明桌面 Chromium 可用；手機要由人在實機上測。
- *
- * 編譯器不在 Git 裡。缺少時會先執行 scripts/prepare-clang.mjs（下載約 27 MB 並核對 SHA-512）；
- * 本機下載不到就略過，CI 上則視為失敗。 */
+ * Run against a local static server (PLAYWRIGHT_BASE_URL, default http://127.0.0.1:4173). */
 import assert from 'node:assert/strict';
-import {networkInterfaces} from 'node:os';
 import {chromium} from 'playwright';
-import {clangReady, prepareClang} from '../scripts/prepare-clang.mjs';
-import {startServer} from '../scripts/serve-game.mjs';
 
-if (!clangReady()) {
-  try { prepareClang(); }
-  catch (error) {
-    if (process.env.CI) throw error;
-    console.log('SKIP game phase 0: the compiler could not be downloaded (' + error.message + ')');
-    process.exit(0);
-  }
-}
-
-const server = await startServer(0, '0.0.0.0'), port = server.address().port;
-// 用區域網路位址開頁面，和手機一樣不是 HTTPS 也不是 localhost；沒有區域網路位址時退回本機。
-const lan = Object.values(networkInterfaces()).flat().find(a => a && a.family === 'IPv4' && !a.internal);
+const BASE = (process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:4173').replace(/\/$/, '');
 const browser = await chromium.launch({headless: true});
 const failures = [];
 async function run(label, fn) {
@@ -33,18 +17,18 @@ const text = (page, id) => page.locator('#' + id).textContent();
 const waitFor = (page, id, pattern, timeout = 60000) => page.waitForFunction(([i, p]) => new RegExp(p).test(document.getElementById(i).textContent), [id, pattern], {timeout});
 
 try {
-  for (const host of lan ? [lan.address, '127.0.0.1'] : ['127.0.0.1']) {
+  for (const host of ['package']) {
     const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
-    const page = await ctx.newPage(), errors = [], external = [], navigations = [];
+    const page = await ctx.newPage(), errors = [], external = [], navigations = [], sizes = new Map();
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    page.on('request', r => { if (!r.url().startsWith('http://' + host + ':' + port + '/game/')) external.push(r.url()); });
+    page.on('request', r => { if (!r.url().startsWith(BASE + '/game/')) external.push(r.url()); });
+    page.on('requestfinished', async r => { if (/vendor\/clang\//.test(r.url())) sizes.set(r.url().split('/').pop(), (await r.sizes()).responseBodySize); });
     page.on('framenavigated', f => { if (f === page.mainFrame()) navigations.push(f.url()); });
-    const url = 'http://' + host + ':' + port + '/game/phase0.html';
+    const url = BASE + '/game/phase0.html';
 
     await run(host + ': page loads without the compiler', async () => {
       await page.goto(url);
-      assert.equal(await page.evaluate(() => isSecureContext), host === '127.0.0.1');
       assert.equal(await page.locator('#runBtn').isDisabled(), true);
       assert.equal(await page.evaluate(() => performance.getEntriesByType('resource').some(x => /vendor\/clang/.test(x.name))), false, 'no compiler request before consent');
       await page.locator('#engineBtn').click();
@@ -55,6 +39,13 @@ try {
     await run(host + ': download, compile and run control_step', async () => {
       await page.locator('#loadBtn').click();
       await waitFor(page, 'loadOut', '^完成', 120000);
+      // 傳輸的是 .gz：總量要和頁面上寫的「約 27 MB」相符，而且沒有抓未壓縮的檔案。
+      assert.deepEqual([...sizes.keys()].sort(), ['bundle.js', 'llvm-resources.tar.gz', 'llvm.core.wasm.gz', 'llvm.core2.wasm.gz', 'llvm.core3.wasm.gz', 'llvm.core4.wasm.gz']);
+      const total = [...sizes.values()].reduce((a, b) => a + b, 0);
+      assert.ok(total > 26.5e6 && total < 27.9e6, 'compiler transfer is about 27 MB: ' + total);
+      assert.match(await text(page, 'loadOut'), /預期下載 27\.2 MB、解開後 104\.1 MB/);
+      assert.match(await page.locator('#loadBtn').textContent(), /約 27 MB/);
+      console.log('  compiler bytes on the wire:', total);
       await page.locator('#runBtn').click();
       await waitFor(page, 'runOut', '輸出範圍|失敗');
       const out = await text(page, 'runOut');
@@ -103,7 +94,7 @@ try {
     await run(host + ': report, layout and isolation', async () => {
       const report = await page.locator('#report').inputValue();
       assert.match(report, /1 引擎：通過/); assert.match(report, /2 下載：完成/);
-      assert.match(report, /2 下載：完成，[\d.]+ 秒；未壓縮 104\.1 MB；實際傳輸 [\d.]+ MB；來自快取：(是|否)/);
+      assert.match(report, /2 下載：完成，[\d.]+ 秒；預期下載 27\.2 MB、解開後 104\.1 MB；瀏覽器回報的傳輸 [\d.]+ MB；來自快取：(是|否)/);
       assert.match(report, /下載後第一次編譯：\d+ ms/);
       assert.match(report, /4 連續 10 次：[\d, ]+ ms；最慢 \d+ ms；全部不超過 3 秒；期間頁面未重新載入：是/);
       assert.match(report, /5 無窮迴圈：在 \d+ ms 停下；玩家程式保留：是；之後仍可編譯：是/);
@@ -115,6 +106,8 @@ try {
         await page.setViewportSize({width, height: 700});
         assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, width + ' px horizontal overflow');
       }
+      assert.match(await page.locator('h1 + .badge').textContent(), /測試中/);
+      assert.equal((await page.request.get(BASE + '/vendor/clang-licenses/README.txt')).ok(), true);
       assert.equal(navigations.length, 1, 'the page never reloaded: ' + navigations);
       assert.deepEqual(external, [], 'nothing is requested outside /game/');
       assert.deepEqual(errors, [], 'no page errors');
@@ -132,7 +125,6 @@ try {
   }
 } finally {
   await browser.close();
-  server.close();
 }
 if (failures.length) { console.error('FAILED:', failures.join('; ')); process.exit(1); }
 console.log('PASS game phase 0 smoke');

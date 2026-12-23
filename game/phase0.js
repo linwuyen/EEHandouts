@@ -1,7 +1,7 @@
 /* 階段 0 測試頁：量測編譯器在這台裝置上是否可用，並產生可以整段複製的結果。 */
 import * as engine from './engine/buck-stepper.js';
 import {FIRST_SHIFT, runScenario} from './engine/scenario.js';
-import {createCompiler, COMPILER_SIZE_BYTES} from './firmware/compiler.js';
+import {createCompiler, COMPILER_SIZE_BYTES, COMPILER_DOWNLOAD_BYTES} from './firmware/compiler.js';
 import {runFirmware} from './firmware/runner.js';
 
 const LOG_KEY = 'ee.game.phase0';
@@ -54,7 +54,7 @@ function renderReport() {
     '本頁載入次數：' + pageLoads + (log.interrupted ? '；曾在這些步驟中被重新載入（可能當機）：' + log.interrupted.join('、') : '；沒有偵測到中途重新載入')];
   const e = log.engine, l = log.load, r = log.run, p = log.repeat, o = log.loop;
   lines.push('1 引擎：' + (e ? (e.ok ? '通過' : '未通過') + '；固定 Duty ' + e.fixed + '；JS 參考解 ' + e.reference + '；計算 ' + e.ms + ' ms' : '未執行'));
-  lines.push('2 下載：' + (l ? (l.ok ? '完成，' + l.seconds + ' 秒；未壓縮 ' + l.sizeMb + ' MB；實際傳輸 ' + l.transferMb + '；來自快取：' + l.cached + '；版本 ' + l.version : '失敗：' + l.error) : '未執行'));
+  lines.push('2 下載：' + (l ? (l.ok ? '完成，' + l.seconds + ' 秒；預期下載 ' + l.downloadMb + ' MB、解開後 ' + l.sizeMb + ' MB；瀏覽器回報的傳輸 ' + l.transferMb + '；來自快取：' + l.cached + '；版本 ' + l.version : '失敗：' + l.error) : '未執行'));
   lines.push('3 編譯執行：' + (r ? (r.error ? '失敗：' + r.error : '編譯 ' + r.compileMs + ' ms（本頁第 ' + r.ordinal + ' 次）；執行 ' + r.runMs + ' ms；輸出 ' + r.range + '；' + (r.pass ? '在 21.6–26.4 V 內' : '超出 21.6–26.4 V')) : '未執行'));
   lines.push('  下載後第一次編譯：' + (log.firstCompileMs === undefined ? '尚無' : log.firstCompileMs + ' ms'));
   lines.push('4 連續 ' + REPEAT + ' 次：' + (p ? (p.error ? '第 ' + (p.times.length + 1) + ' 次失敗：' + p.error + '；已完成 ' + p.times.join(', ') : p.times.join(', ') + ' ms；最慢 ' + p.max + ' ms；' + (p.ok ? '全部不超過 3 秒' : '有超過 3 秒')) + '；期間頁面未重新載入：' + (p.samePage ? '是' : '否') : '未執行'));
@@ -106,19 +106,19 @@ $('engineBtn').onclick = () => {
 $('loadBtn').onclick = async () => {
   begin('下載編譯器'); busy(true);
   const bar = $('loadBar'), started = performance.now();
-  bar.hidden = false; $('loadOut').textContent = '下載中…';
+  bar.hidden = false; $('loadOut').textContent = '下載中…（共 ' + mb(COMPILER_DOWNLOAD_BYTES) + '）';
   try {
     const loaded = await compiler.load(({totalLength, doneLength}) => {
       bar.max = totalLength; bar.value = doneLength;
-      $('loadOut').textContent = '下載中… ' + mb(doneLength) + ' / ' + mb(totalLength);
+      $('loadOut').textContent = '下載並解開中… ' + Math.floor(100 * doneLength / totalLength) + '%';
     });
     const seconds = ((performance.now() - started) / 1000).toFixed(1);
     const transfer = typeof loaded.transferBytes === 'number' ? loaded.transferBytes : null;
     const transferMb = transfer === null ? '無法得知' : mb(transfer), cached = transfer === null ? '無法得知' : transfer < 1e6 ? '是' : '否';
     compilerLoaded = true; delete log.firstCompileMs;
-    $('loadOut').textContent = '完成，' + seconds + ' 秒。未壓縮 ' + mb(COMPILER_SIZE_BYTES) + '；實際傳輸 ' + transferMb + '；來自快取：' + cached;
+    $('loadOut').textContent = '完成，' + seconds + ' 秒。預期下載 ' + mb(COMPILER_DOWNLOAD_BYTES) + '、解開後 ' + mb(COMPILER_SIZE_BYTES) + '；瀏覽器回報的傳輸 ' + transferMb + '；來自快取：' + cached;
     for (const id of ['runOut', 'repeatOut', 'loopOut']) $(id).textContent = '尚未執行';
-    end('load', {ok: true, seconds, sizeMb: (COMPILER_SIZE_BYTES / 1e6).toFixed(1), transferMb, cached, version: loaded.version});
+    end('load', {ok: true, seconds, sizeMb: (COMPILER_SIZE_BYTES / 1e6).toFixed(1), downloadMb: (COMPILER_DOWNLOAD_BYTES / 1e6).toFixed(1), transferMb, cached, version: loaded.version});
   } catch (error) {
     $('loadOut').textContent = '下載或載入失敗：' + error.message;
     end('load', {ok: false, error: error.message});

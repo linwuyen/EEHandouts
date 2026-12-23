@@ -1,5 +1,7 @@
 /* 主執行緒用的編譯器介面：載入編譯器、編譯、整理錯誤訊息。 */
-export const COMPILER_SIZE_BYTES = 104146055;   // 未壓縮；@yowasp/clang 22.0.0-git20695-13
+// @yowasp/clang 22.0.0-git20695-13
+export const COMPILER_SIZE_BYTES = 104146055;       // 解開後
+export const COMPILER_DOWNLOAD_BYTES = 27180725;    // 實際下載（gzip）
 
 export function createCompiler() {
   let worker = null, nextId = 1, loading = null;
