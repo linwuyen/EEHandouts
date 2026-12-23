@@ -2,6 +2,12 @@
 
 從原 README 移出的各輪修正、Review 紀錄與逐頁深化批次，內容未改寫。
 
+## 2026-12-23 《電流割草》原型（game/swarm/）
+
+- 新增直式手機遊戲原型 `game/swarm/index.html`：單指移動、自動開火、三選一升級。頁面標示「原型」、`noindex`，課程頁面不連到它，也不載入任何外部檔案。
+- 模擬層 `sim.js` 與畫面分開、固定步長、同種子同結果；`scripts/swarm-balance.mjs` 用三種自動玩家批次跑平衡，`scripts/build-swarm.mjs` 併成單一 HTML 供私人試玩。
+- 新增 `tests/swarm-sim.mjs`（卡片規則、PI 砲塔、熱、自動玩家存活差距、無測試後門）與 `tests/swarm-smoke.mjs`（桌面 Chromium 模擬觸控）。手機實機的順暢度與好不好玩尚未驗證。
+
 ## 2026-12-22 發布內容與一致性
 
 - 章節磁路實驗的教學顯示門檻由 0.35 T 改為 0.3 T，與課節模型一致；這不是材料飽和值。
