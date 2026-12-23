@@ -46,7 +46,7 @@ const ZETA = {1: 0.36, 2: 0.27, 3: 0.16}, ZETA2 = {1: 0.24, 2: 0.13};
 export function createSim(seed = 1, opts = {}) {
   const S = {
     t: 0, rng: mulberry32(seed), stage: 'w1', sub: 0, stageT: 0, events: [], enemies: [], haz: [], pickups: [], boss: null,
-    gates: {g1: false, g2: false, door: false}, fight: null, deadT: 0, deathCause: null, attempts: {boss: 0, boss2: 0}, choices: null,
+    gates: {g1: false, g2: false, door: false}, fight: null, tryDmg: {}, deadT: 0, deathCause: null, attempts: {boss: 0, boss2: 0}, choices: null,
     p: {x: 180, y: 1660, r: 9, hp: 100, maxHp: 100, en: 70, maxEn: 70, cd: {power: 0, control: 0, shield: 0}, skills: {power: true, control: false, shield: true},
       gear: null, shieldT: 0, shieldAt: -9, hasteT: 0, atkT: 0.4, hurtT: 0, heavy: false, beamImm: 0, fx: 0, fy: -1, moving: false, target: null},
     stats: {casts: {power: 0, control: 0, shield: 0}, perfect: 0, blocked: 0, stabilized: 0, early: 0, late: 0, shieldMiss: 0, deaths: 0, kill1: 0, kill2: 0, dmgTaken: {}, hpAtKill: [0, 0]},
@@ -137,7 +137,7 @@ function damagePlayer(S, amt, cause, heavy, src) {
     }
     S.stats.blocked++; ev(S, 'block', {x: p.x, y: p.y, cause}); return 'block';
   }
-  p.hp -= amt; p.hurtT = 0.35; S.stats.dmgTaken[cause] = (S.stats.dmgTaken[cause] || 0) + amt;
+  p.hp -= amt; p.hurtT = 0.35; S.stats.dmgTaken[cause] = (S.stats.dmgTaken[cause] || 0) + amt; S.tryDmg[cause] = (S.tryDmg[cause] || 0) + amt;
   ev(S, 'hurt', {amt, cause, heavy: !!heavy});
   if (heavy && S.t - p.shieldAt < 2.2 && S.t - p.shieldAt > SKILLS.shield.dur) { S.stats.shieldMiss++; popup(S, '太早', p.x, p.y - 26, 'bad'); }
   if (p.hp <= 0) { p.hp = 0; S.deathCause = cause; S.fight = S.stage; S.stage = 'dead'; S.deadT = 0; S.stats.deaths++; ev(S, 'dead', {cause, bossFrac: S.boss ? Math.max(0, S.boss.hp / S.boss.maxHp) : null, phase: S.boss ? S.boss.phase : 0}); }
@@ -172,7 +172,7 @@ function tryCast(S, k) {
     if (S.boss) S.boss.plant.ctrl = dur;
     for (const e of S.enemies) { if (e.plant) e.plant.ctrl = dur; else if (e.kind === 'crawler' && dist(p.x, p.y, e.x, e.y) < 150) e.stun = 1.6; }
   } else { p.shieldT = K.dur; p.shieldAt = S.t; }
-  p.en -= K.cost; p.cd[k] = K.cd; S.stats.casts[k]++;
+  p.en -= K.cost; p.cd[k] = k === 'control' && p.gear === 'coil' ? 4.5 : K.cd; S.stats.casts[k]++;
   ev(S, 'cast', {skill: k, x: p.x, y: p.y});
 }
 
@@ -222,7 +222,7 @@ function startBoss(S, enh) {
   S.haz.length = 0;
   S.boss = makeBoss(enh);
   S.gates.door = true; S.stage = enh ? 'boss2Intro' : 'bossIntro'; S.stageT = 0;
-  S.attempts[enh ? 'boss2' : 'boss']++; S.fightT0 = S.t;
+  S.attempts[enh ? 'boss2' : 'boss']++; S.fightT0 = S.t; S.tryDmg = {};
   ev(S, enh ? 'boss2Intro' : 'bossIntro');
 }
 const scriptOf = B => (B.enh ? SCRIPT2 : SCRIPT)[B.phase];
@@ -312,6 +312,7 @@ function stepBoss(S) {
     }
     stepActs(S, B);
   }
+  if (B.cur > 0 && !B.acts.some(a => a.type === 'oc')) B.cur = Math.max(0, B.cur - DT * 4);   // 換階段時被清掉的過流要自己退掉
   // 過衝越過紅線：在峰值放出電弧，越線越多越痛
   if (P.v > OV) {
     if (P.dv <= 0 && !B.fired) {
@@ -387,7 +388,7 @@ export function retry(S) {
   if (S.stage !== 'dead') return;
   const p = S.p, f = S.fight;
   Object.assign(p, {hp: p.maxHp, en: p.maxEn, shieldT: 0, hasteT: 0, hurtT: 0, beamImm: 0, heavy: false, cd: {power: 0, control: 0, shield: 0}});
-  S.haz.length = 0; S.deathCause = null;
+  S.haz.length = 0; S.deathCause = null; S.tryDmg = {};
   if (f === 'boss' || f === 'boss2') { p.x = 180; p.y = 600; startBoss(S, f === 'boss2'); }
   else if (f === 'w1') { S.enemies.length = 0; p.x = 180; p.y = 1660; S.stage = 'w1'; spawnWave1(S, 0); }
   else if (f === 'w2') { S.enemies.length = 0; p.x = 180; p.y = 1150; S.stage = 'w2'; spawnWave2(S); }

@@ -66,7 +66,7 @@ function syncButtons() {
     if (e.kind === 'spring' && e.n < 2 && ((e.state === 'wind' && e.t < 0.3) || (e.state === 'hold' && e.t > 1.75))) hintC = true;
   }
   for (const k of ['power', 'control', 'shield']) {
-    const cd = p.skills[k] ? Math.round(p.cd[k] / SKILLS[k].cd * 50) / 50 : 0, off = p.skills[k] && (p.cd[k] > 0 || p.en < SKILLS[k].cost), lock = !p.skills[k];
+    const cd = p.skills[k] ? Math.min(1, Math.round(p.cd[k] / SKILLS[k].cd * 50) / 50) : 0, off = p.skills[k] && (p.cd[k] > 0 || p.en < SKILLS[k].cost), lock = !p.skills[k];
     const hint = (k === 'shield' && hintS) || (k === 'control' && hintC && p.skills.control);
     const key = cd + '|' + off + '|' + lock + '|' + hint;
     if (btnState[k] === key) continue;
@@ -77,7 +77,10 @@ function syncButtons() {
 
 function showDead() {
   const B = S.boss, inBoss = S.fight === 'boss' || S.fight === 'boss2';
-  $('deadWhy').textContent = HINT[S.deathCause] || ('倒在：' + (CAUSE[S.deathCause] || ''));
+  // 講這一次最痛的來源，不只是最後一擊：玩家才知道下一次要改什麼
+  const worst = Object.keys(S.tryDmg).sort((a, b) => S.tryDmg[b] - S.tryDmg[a])[0] || S.deathCause;
+  $('deadWhy').textContent = HINT[worst] || ('倒在：' + (CAUSE[worst] || ''));
+  $('deadMost').textContent = '這次最痛：' + CAUSE[worst] + '（共 ' + Math.round(S.tryDmg[worst] || 0) + '）';
   $('deadBar').hidden = !inBoss;
   if (inBoss) {
     const f = Math.max(0.01, B.hp / B.maxHp); $('deadBar').firstElementChild.style.width = (f * 100).toFixed(1) + '%';

@@ -42,6 +42,7 @@
   #dead{background:radial-gradient(ellipse at center,rgba(40,4,6,.55),rgba(4,3,6,.9));gap:8px}
   #dead h2{margin:0;font-size:clamp(44px,14vw,68px);font-weight:900;letter-spacing:.2em;color:#ff5a4a;text-shadow:0 0 22px #ff2e2e}
   #deadWhy{font-size:19px;font-weight:900;color:#fff;max-width:20em}
+  #deadMost{font-size:14px;color:#ffb0a8;font-weight:700}
   #deadNear{font-size:15px;color:#ffd9a0;font-weight:700}
   .bossbar{width:min(76vw,300px);height:12px;border-radius:6px;background:#1a1012;border:1.5px solid #5a2a2a;overflow:hidden;position:relative}
   .bossbar u{position:absolute;inset:0 auto 0 0;background:linear-gradient(#ff8a5a,#c2281e);display:block}
@@ -84,7 +85,7 @@
 </div>
 <div id="start" class="layer"><div class="stick"></div><p>按住拖曳</p></div>
 <div id="dead" class="layer" hidden>
-  <h2>倒下</h2><div id="deadWhy"></div><div class="bossbar" id="deadBar"><u></u></div><div id="deadNear"></div>
+  <h2>倒下</h2><div id="deadWhy"></div><div id="deadMost"></div><div class="bossbar" id="deadBar"><u></u></div><div id="deadNear"></div>
   <button class="go" id="retry" type="button">再來</button>
 </div>
 <div id="loot" class="layer" hidden><h2>巨像的殘骸裡有東西</h2><div id="lootList"></div></div>
@@ -98,7 +99,7 @@
 /* 啟動失敗時把原因寫在畫面上，不要只留黑畫面。 */
 (function () {
   var box = document.getElementById('fatal');
-  function fail(msg) { if (!box.hidden) return; box.hidden = false; box.textContent = '遊戲沒有啟動成功。請重新整理；若還是這樣，請把這段文字回報：\n' + msg; }
+  function fail(msg) { if (!box.hidden) return; box.hidden = false; box.textContent = (document.documentElement.dataset.booted ? '遊戲出錯停住了。' : '遊戲沒有啟動成功。') + '請重新整理；若還是這樣，請把這段文字回報：\n' + msg; }
   addEventListener('error', function (e) { fail((e.message || '載入失敗') + (e.filename ? '（' + String(e.filename).split('/').pop() + ':' + e.lineno + '）' : '')); });
   addEventListener('unhandledrejection', function (e) { fail(String(e.reason && e.reason.message || e.reason)); });
   setTimeout(function () { if (!document.documentElement.dataset.booted) fail('程式沒有開始執行'); }, 4000);

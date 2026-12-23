@@ -3,7 +3,7 @@
 import {W, WALL, OV, ROOMS, GEAR, SENTRY_RANGE} from './sim.js';
 
 const TAU = Math.PI * 2, WORLD_H = 1760;
-const C = {power: [255, 122, 60], control: [185, 140, 255], shield: [79, 216, 255], danger: [255, 59, 48], volt: [109, 255, 217], cur: [255, 181, 60], gold: [255, 210, 31], green: [93, 255, 176], white: [255, 255, 255]};
+const C = {power: [255, 122, 60], control: [185, 140, 255], shield: [79, 216, 255], danger: [255, 59, 48], volt: [109, 255, 217], cur: [255, 181, 60], gold: [255, 210, 31], green: [93, 255, 176], violet: [185, 140, 255], white: [255, 255, 255]};
 const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const ease = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -490,7 +490,7 @@ export function createRenderer(canvas, reduced) {
     g.restore();
     g.strokeStyle = over ? rgba(C.danger, 0.9) : 'rgba(120,200,190,0.4)'; g.lineWidth = over ? 2.4 : 1.2; g.beginPath(); g.roundRect(x0, y0, w, h, 7); g.stroke();
     g.font = '800 8.5px ' + FONT; g.textBaseline = 'middle'; g.textAlign = 'left'; g.fillStyle = rgba(C.danger, 0.95); g.fillText('紅線', x0 + 5, yRed - 6);
-    g.fillStyle = rgba(C.volt, 0.9); g.fillText('● 電壓', x0 + 5, y0 + h - 8); g.fillStyle = rgba(C.cur, 0.9); g.fillText('● 電流', x0 + 42, y0 + h - 8);
+    g.textAlign = 'right'; g.fillStyle = rgba(C.cur, 0.9); g.fillText('● 電流', x0 + w - 5, y0 + h - 8); g.fillStyle = rgba(C.volt, 0.9); g.fillText('● 電壓', x0 + w - 42, y0 + h - 8); g.textAlign = 'left';
   }
 
   R.draw = (S, ui) => {
@@ -579,7 +579,7 @@ export function createRenderer(canvas, reduced) {
         g.fillStyle = 'rgba(255,255,255,0.85)'; g.fillRect(10, top + 18, bw * clamp(R.lagHp, 0, 1), 10);
         const hg = g.createLinearGradient(0, top + 18, 0, top + 28); hg.addColorStop(0, B.enh ? '#e0a0ff' : '#ff9a6a'); hg.addColorStop(1, B.enh ? '#7a2ac0' : '#c2281e'); g.fillStyle = hg; g.fillRect(10, top + 18, bw * hp, 10);
         g.fillStyle = 'rgba(0,0,0,0.7)'; for (const x of th) g.fillRect(10 + bw * x - 1, top + 17, 2, 12);
-        if (B.stun > 0) label('穩住中', 10 + bw - 4, top + 7, 11, C.control, 'right');
+        if (B.stun > 0) label('穩住中・傷害加深', B.enh ? 122 : 80, top + 7, 11, C.control, 'left');
       } else label(f.name, 10, top + 22, 13, '#e8f2ff', 'left');
       drawScope(S, top + 34);
     }

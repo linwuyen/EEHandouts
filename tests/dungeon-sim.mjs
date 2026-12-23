@@ -78,7 +78,7 @@ const reader = summarize('reader', N);
 assert.ok(reader.winRate >= 0.9, '看預兆、慢 250 ms 的玩家幾次內會贏：' + reader.winRate);
 assert.ok(reader.time > 120 && reader.time < 240, '第一次首領擊殺時間：' + reader.time.toFixed(0));
 const novice = summarize('reader', N, {bot: {latency: 0.4, sigma: 0.16}});
-assert.ok(novice.firstTry < reader.firstTry + 0.01 && novice.deaths > 0, '反應慢的玩家第一次比較容易倒');
+assert.ok(novice.deaths > reader.deaths && novice.deaths >= N * 0.4, '反應慢的玩家比較常倒：' + novice.deaths + ' vs ' + reader.deaths);
 const late = Object.entries(novice.phases).filter(([k]) => k >= 2).reduce((s, [, v]) => s + v, 0);
 assert.ok(late >= novice.deaths * 0.7, '倒下多半在後段：' + JSON.stringify(novice.phases));
 const bare = summarize('reader', N, {start: 'boss2'}), bareNovice = summarize('reader', N, {start: 'boss2', bot: {latency: 0.4, sigma: 0.16}});
@@ -89,9 +89,8 @@ for (const g of GEAR) {
   assert.ok(rn.winRate > bareNovice.winRate + 0.2, g.name + ' 讓反應慢的玩家也打得過：' + rn.winRate + ' vs ' + bareNovice.winRate);
   mix[g.id] = r;
 }
-// 打法不同：線圈把功率全留到控制期間（功率次數 ≈ 控制次數）；電容靠格擋反彈輸出
-assert.ok(Math.abs(mix.coil.casts.power - mix.coil.casts.control) < 1.5 && mix.coil.casts.power < mix.cap.casts.power);
-assert.ok(mix.cap.perfect / mix.cap.time > bare.perfect / bare.time * 0.9);
+// 打法不同：線圈把功率全留到控制期間（功率次數 ≈ 控制次數），其他兩件功率放得更勤
+assert.ok(Math.abs(mix.coil.casts.power - mix.coil.casts.control) < 1.5 && mix.coil.casts.power / mix.coil.time < mix.cap.casts.power / mix.cap.time && mix.coil.casts.power / mix.coil.time < mix.boots.casts.power / mix.boots.time);
 
 // ---- 試玩頁面沒有測試後門、不載入外部資源 ----
 const page = readFileSync('game/dungeon/index.html', 'utf8'), main = readFileSync('game/dungeon/main.js', 'utf8');

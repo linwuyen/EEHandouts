@@ -83,9 +83,8 @@ export function makeBot(kind, opts = {}) {
     const soon = Math.min(plan.step ? plan.step.t : 99, plan.rel ? plan.rel.t : 99) - S.t;
     const reserve = gear === 'boots' && p.heavy ? 0 : o.phase >= 3 || B.enh ? 55 : 30;
     let fire = canCast(S, 'power') && !input.cast.control && !input.cast.shield && (p.en >= SKILLS.power.cost + reserve) && (soon > 2.6 || o.ctrl > 0.3) && (o.v < OV - 0.4 || o.ctrl > 0.3);   // 波形還沒回穩就不貪
-    if (gear === 'coil') {   // 阻尼線圈：功率留到控制期間；閒著就自己開一輪
-      fire = canCast(S, 'power') && o.ctrl > 0.3;
-      if (!fire && soon > 6.5 && canCast(S, 'control') && p.cd.power <= 0.2 && p.en >= 95) input.cast.control = true;
+    if (gear === 'coil') {   // 阻尼線圈：功率留到控制期間（控制本身留給下一次暴衝）
+      fire = canCast(S, 'power') && o.ctrl > 0.3 && p.en >= SKILLS.power.cost + 25;
     }
     
     if (fire) input.cast.power = true;

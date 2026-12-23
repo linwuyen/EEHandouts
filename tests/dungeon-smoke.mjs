@@ -138,6 +138,33 @@ try {
     for (const st of ['w1', 'walk', 'w2', 'bossIntro']) assert.ok(stages.has(st), '經過 ' + st);
     await healthy(page, '首領戰'); assert.deepEqual(errors, []);
   });
+
+  await run('測試副本：垮掉 → 掉寶三選一 → 強化版 → 結算，每個畫面都畫得出來', async () => {
+    // 只在測試副本上把首領血量改成 1，快轉到後面的畫面；每件裝備各走一次強化版開場
+    const kill = () => page.evaluate(() => { window.__S.boss.hp = 1; });
+    const stage = () => page.evaluate(() => window.__S.stage);
+    const until = async (want, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await stage(); if (s === want) return; if (s === 'dead') { await page.waitForTimeout(600); await page.locator('#retry').tap(); } if (s === 'boss' || s === 'boss2') await kill(); await page.waitForTimeout(100); } throw new Error('沒有到 ' + want + '，停在 ' + await stage()); };
+    await kill(); await until('loot', 15000);
+    await page.waitForTimeout(700);
+    assert.equal(await hidden('loot'), false);
+    const lines = await page.locator('#lootList .card em').allTextContents();
+    assert.equal(lines.length, 3); for (const l of lines) assert.ok([...l].length <= 20 && l.length > 0, '裝備說明 ≤ 20 字：' + l);
+    await healthy(page, '掉寶'); await page.waitForTimeout(800);
+    await page.locator('#lootList .card').nth(1).tap();
+    assert.equal(await hidden('loot'), true);
+    for (const gear of ['coil', 'cap', 'boots']) {   // 強化版開場與每件裝備的外觀
+      await page.evaluate(g => { window.__S.p.gear = g; }, gear); await page.waitForTimeout(900);
+      await healthy(page, '強化版 ' + gear);
+    }
+    await until('boss2', 8000); await page.waitForTimeout(3500);   // 光束暖機結束
+    await healthy(page, '強化版開打'); await kill(); await until('end', 15000);
+    await page.waitForTimeout(2200);
+    assert.equal(await hidden('end'), false, '結算畫面出現');
+    assert.match(await page.locator('#endRows').innerText(), /第一次打倒[\s\S]*穩住波形/);
+    await healthy(page, '結算'); assert.deepEqual(errors, []);
+    await page.locator('#again').tap(); await page.waitForTimeout(400);
+    assert.equal(await stage(), 'w1', '再玩一次回到進場'); assert.equal(await page.locator('#skControl').evaluate(b => b.classList.contains('lock')), true);
+  });
   await ctx.close();
 } finally { await browser.close(); srv.close(); }
 if (failures.length) { console.error('FAILED:', failures.join('; ')); process.exit(1); }
