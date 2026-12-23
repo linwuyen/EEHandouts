@@ -133,6 +133,8 @@ addEventListener('pointermove', e => {
 });
 const lift = e => { if (joy.active && e.pointerId === joy.id) joy.active = false; };
 addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+// iOS 只在手指放開或點擊時才允許啟動聲音，所以這幾個時機都再試一次
+for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, () => A.unlock(), {passive: true});
 addEventListener('keydown', e => {
   const k = e.key.toLowerCase();
   if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(k)) e.preventDefault();
