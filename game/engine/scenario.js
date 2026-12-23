@@ -18,7 +18,8 @@ export const FIRST_SHIFT = Object.freeze({
   targetV: 24,
   windowMs: [50, 260],          // 統計輸出範圍的區間
   limitsV: [21.6, 26.4],        // 24 V ±10%
-  config: {inductanceUh: 500, capacitanceUf: 220, dcrOhm: 0.2},
+  // dutyMax 與 psu.h 寫給玩家的上限一致。
+  config: {inductanceUh: 500, capacitanceUf: 220, dcrOhm: 0.2, dutyMax: 0.9},
   inputsAt(tMs) {
     return {
       vin: piecewise([[60, 48], [100, 60], [140, 60], [200, 36]], tMs),

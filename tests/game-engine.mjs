@@ -131,6 +131,9 @@ assert.equal(trip.tripCycle, trip.old.trace.findIndex(x => x.state === 'FAULT'),
   const reference = runScenario(FIRST_SHIFT, engine, pi(0.05, 20));
   assert.deepEqual(range(reference), [22.3, 25.4]); assert.equal(reference.pass, true);
   assert.equal(reference.records.length, 26000);
+  // psu.h 告訴玩家 Duty 上限是 0.9；情境要用同一個上限，超過就限制並標示。
+  const over = runScenario(FIRST_SHIFT, engine, () => 0.93).records;
+  assert.deepEqual([over[1].duty, over[1].dutyLimited], [0.9, true]);
   // 感測增益 0.9：韌體讀到 24.0 V，實際輸出是 26.7 V。
   const skewed = runScenario(Object.assign({}, FIRST_SHIFT, {inputsAt: () => ({vin: 48, loadOhm: 12, targetV: 24})}), engine, pi(0, 4), {sensorGain: 0.9});
   const last = skewed.records.at(-1);

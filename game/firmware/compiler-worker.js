@@ -18,7 +18,7 @@ async function load(id) {
     clang = mod; header = psu;
   }
   // 瀏覽器回報的實際傳輸量：0 代表來自快取；null 代表瀏覽器沒有提供。
-  const big = performance.getEntriesByType('resource').filter(x => /\/vendor\/clang\/.*\.(wasm|tar)$/.test(x.name));
+  const big = performance.getEntriesByType('resource').filter(x => /\/vendor\/clang\//.test(x.name));
   postMessage({id, type: 'loaded', version: clang.version, transferBytes: big.length ? big.reduce((sum, x) => sum + x.transferSize, 0) : null});
 }
 
