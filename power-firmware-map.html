@@ -1,0 +1,2097 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EE Handouts｜電源韌體全圖</title>
+<meta name="description" content="一頁互動教學：電源韌體的十份工作各做什麼、放在哪顆核心、多久做一次。可播放開機、短路等情境，切換三種架構。例子都是教學虛構。">
+<meta name="theme-color" content="#f2f4f6">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem('ee.theme')==='dark'?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}</script>
+<style>
+/* 版面想法：第一屏左邊是機器（能量路在上、韌體工作在下），右邊是控制鈕；往下四段依序是時間、回授、工作卡、練習。 */
+:root {
+  --bg: #f2f4f6;
+  --panel: #ffffff;
+  --panel-2: #e8ecf0;
+  --ink: #15202a;
+  --ink-2: #485866;
+  --line: #c3ccd5;
+  --accent: #0f5e6e;
+  --accent-soft: #d8eef2;
+  --on-accent: #ffffff;
+  --energy: #b06400;
+  --energy-soft: #fcefd6;
+  --measure: #1565b3;
+  --measure-soft: #e1eefb;
+  --command: #7a3db3;
+  --command-soft: #f0e6fa;
+  --fault: #c02b2b;
+  --fault-soft: #fbe3e1;
+  --ok: #1c7641;
+  --font-body: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #10161c;
+    --panel: #18212a;
+    --panel-2: #222e39;
+    --ink: #e7edf2;
+    --ink-2: #a6b4c0;
+    --line: #3a4855;
+    --accent: #5cc4d6;
+    --accent-soft: #17383f;
+    --on-accent: #06262d;
+    --energy: #f5b041;
+    --energy-soft: #3b2d10;
+    --measure: #6db6ff;
+    --measure-soft: #16304a;
+    --command: #c9a0f5;
+    --command-soft: #302244;
+    --fault: #ff7b72;
+    --fault-soft: #46201f;
+    --ok: #6fd195;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #10161c;
+  --panel: #18212a;
+  --panel-2: #222e39;
+  --ink: #e7edf2;
+  --ink-2: #a6b4c0;
+  --line: #3a4855;
+  --accent: #5cc4d6;
+  --accent-soft: #17383f;
+  --on-accent: #06262d;
+  --energy: #f5b041;
+  --energy-soft: #3b2d10;
+  --measure: #6db6ff;
+  --measure-soft: #16304a;
+  --command: #c9a0f5;
+  --command-soft: #302244;
+  --fault: #ff7b72;
+  --fault-soft: #46201f;
+  --ok: #6fd195;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.65;
+}
+h1, h2, h3, h4, p, dl, dd, ol, ul { margin: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.3; }
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.95em; overflow-wrap: anywhere; }
+.num { font-variant-numeric: tabular-nums; }
+
+.wrap { max-width: 1320px; margin: 0 auto; padding: 0 20px; }
+@media (max-width: 480px) { .wrap { padding: 0 16px; } }
+
+/* 頁首 */
+.top { padding: 14px 0 10px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+.top h1 { font-size: 22px; font-weight: 800; }
+.top .core { font-size: 16px; color: var(--ink-2); }
+.top .core strong { color: var(--ink); }
+.toc { display: flex; flex-wrap: wrap; gap: 2px 4px; margin-left: auto; }
+.toc a {
+  color: var(--accent); text-decoration: none; font-size: 14px;
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 8px; border-radius: 6px;
+}
+.toc a:hover { background: var(--accent-soft); }
+
+/* 第 1 段 */
+.stage {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "arch" "scen" "machine" "step" "player";
+}
+@media (min-width: 980px) {
+  .stage {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "machine arch" "machine scen" "machine player" "machine step";
+    align-items: start;
+  }
+}
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.ctl { padding: 10px 12px; }
+.ctl-title { font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+.area-arch { grid-area: arch; }
+.area-scen { grid-area: scen; }
+.area-player { grid-area: player; }
+.p-what { display: none; } /* 手機才顯示：按下一步時不用捲下去也看得到韌體做了什麼 */
+.area-step { grid-area: step; }
+.area-machine { grid-area: machine; min-width: 0; }
+
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.seg button, .chipbtn {
+  min-height: 44px; border: 1px solid var(--line); background: var(--panel-2);
+  border-radius: 8px; padding: 4px 6px; font-size: 15px; font-weight: 600; line-height: 1.25;
+}
+.seg button small { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.seg button[aria-pressed="true"], .chipbtn[aria-pressed="true"] {
+  background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+}
+.seg button[aria-pressed="true"] small { color: var(--on-accent); }
+.archnote { font-size: 14px; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+.scen-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+@media (max-width: 979px) { .archnote { display: none; } }
+@media (max-width: 480px) { .scen-grid .chipbtn { font-size: 14px; padding: 4px 2px; } .pbtn .lbl { display: none; } }
+
+.player-row { display: flex; align-items: center; gap: 8px; }
+.pbtn {
+  min-width: 48px; min-height: 44px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel-2); font-size: 15px; font-weight: 700; padding: 0 12px;
+}
+.pbtn.main { background: var(--accent); color: var(--on-accent); border-color: var(--accent); min-width: 84px; }
+.pbtn:disabled { opacity: 0.45; cursor: default; }
+.pcount { margin-left: auto; font-size: 14px; color: var(--ink-2); text-align: right; line-height: 1.3; white-space: nowrap; }
+.dots { display: flex; gap: 5px; margin-top: 8px; }
+.dots i { flex: 1; height: 5px; border-radius: 3px; background: var(--line); }
+.dots i.done { background: var(--ink-2); }
+.dots i.now { background: var(--accent); }
+.ptitle { font-size: 14px; font-weight: 700; margin-bottom: 6px; display: none; }
+@media (max-width: 979px) {
+  .p-what { display: block; font-size: 14px; line-height: 1.5; margin: 2px 0 6px; }
+  .area-player { position: sticky; bottom: 0; z-index: 6; box-shadow: 0 -4px 14px rgba(0,0,0,0.18); }
+  .ptitle { display: block; }
+}
+
+.stepcard h3 { font-size: 18px; margin-bottom: 6px; }
+.stepno { font-size: 13px; color: var(--ink-2); }
+.stepcard dl { display: grid; gap: 6px; }
+.stepcard dt { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.stepcard dd { font-size: 15px; line-height: 1.55; }
+.note-diff, .note-src {
+  margin-top: 8px; font-size: 14px; line-height: 1.5; padding: 6px 8px; border-radius: 6px;
+  border-left: 4px solid var(--accent); background: var(--accent-soft);
+}
+.note-src { border-left-color: var(--line); background: var(--panel-2); color: var(--ink-2); }
+
+/* 機器 */
+.machine-panel { padding: 0; overflow: hidden; }
+.machine { position: relative; width: 100%; }
+.machine.moving { transition: height 0.5s; }
+.machine svg.wires { position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; }
+.frame {
+  position: absolute; left: 0; top: 0; z-index: 0; border-radius: 8px;
+  background: var(--panel-2); border: 1px solid var(--line);
+  transition: opacity 0.4s;
+}
+.flabel {
+  position: absolute; left: 0; top: 0; z-index: 2; font-size: 13px; line-height: 1.4;
+  background: var(--panel-2); padding: 0 4px; border-radius: 4px; box-sizing: border-box;
+}
+.flabel b { font-weight: 800; margin-right: 8px; }
+.flabel span { color: var(--ink-2); }
+.flabel.two b, .flabel.two span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: 0; }
+.piece {
+  position: absolute; left: 0; top: 0; z-index: 3; height: 48px;
+  border: 1.5px solid var(--line); border-radius: 7px; background: var(--panel);
+  padding: 3px 5px; text-align: left; line-height: 1.3;
+  transition: opacity 0.35s, background 0.25s, border-color 0.25s;
+}
+.machine.moving .piece { transition: transform 0.75s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.35s, background 0.25s, border-color 0.25s; }
+.piece .pn { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.piece .pw { display: block; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+.piece.sub { border-style: dashed; }
+.piece.ext { border-style: dotted; cursor: default; }
+.piece.gone { opacity: 0; pointer-events: none; visibility: hidden; }
+.piece.active { background: var(--accent); border-color: var(--accent); border-style: solid; color: var(--on-accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.piece.active .pw { color: var(--on-accent); }
+.node {
+  position: absolute; left: 0; top: 0; z-index: 3; height: 64px;
+  border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel);
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  text-align: center; line-height: 1.25; padding: 2px;
+}
+.node .nn { font-size: 14px; font-weight: 700; white-space: nowrap; }
+.node .nc { font-size: 13px; color: var(--ink-2); font-family: var(--font-mono); }
+.node .ns { font-size: 13px; white-space: nowrap; }
+.node.live { border-color: var(--energy); background: var(--energy-soft); }
+.node.ready { border-color: var(--energy); border-style: dashed; }
+.node.fault { border-color: var(--fault); background: var(--fault-soft); }
+.node.na { border-style: dotted; color: var(--ink-2); }
+.tag {
+  position: absolute; left: 0; top: 0; z-index: 4; width: 36px; height: 20px; border-radius: 4px;
+  font-size: 13px; line-height: 18px; text-align: center; font-weight: 700; border: 1px solid;
+}
+.tag.m { color: var(--measure); background: var(--measure-soft); border-color: var(--measure); }
+.tag.c { color: var(--command); background: var(--command-soft); border-color: var(--command); }
+.rail { fill: none; stroke: var(--line); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.rail-live { fill: none; stroke: var(--energy); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 10; animation: flow 0.9s linear infinite; }
+.rail-live.heavy { animation-duration: 0.4s; stroke-width: 6; }
+.rail-live.fault { stroke: var(--fault); animation-duration: 0.25s; }
+.rail-arrow { fill: var(--ink-2); }
+@keyframes flow { from { stroke-dashoffset: 11; } to { stroke-dashoffset: 0; } }
+.wire { fill: none; stroke-width: 2.5; stroke-linecap: round; }
+.wire.m { stroke: var(--measure); }
+.wire.c { stroke: var(--command); stroke-dasharray: 7 5; }
+.arrow-m { fill: var(--measure); }
+.arrow-c { fill: var(--command); }
+.scope {
+  position: absolute; left: 0; top: 0; z-index: 3; border: 1.5px solid var(--line);
+  border-radius: 8px; background: var(--panel); padding: 4px 6px; overflow: hidden;
+}
+.scope .status { font-size: 13px; font-weight: 700; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scope .status.fault { color: var(--fault); }
+.scope .key { font-size: 13px; color: var(--ink-2); line-height: 1.3; white-space: nowrap; }
+.scope svg { display: block; width: 100%; }
+.scope .s-grid { stroke: var(--line); stroke-width: 1; }
+.scope .s-set { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 4 4; }
+.scope .s-act { fill: none; stroke: var(--energy); stroke-width: 2.5; stroke-linejoin: round; }
+.scope .s-none { fill: var(--ink-2); font-size: 13px; }
+.caption { font-size: 14px; color: var(--ink-2); padding: 8px 12px 10px; border-top: 1px solid var(--line); line-height: 1.55; }
+.caption b { color: var(--ink); }
+.sw-energy { color: var(--energy); font-weight: 700; }
+.sw-measure { color: var(--measure); font-weight: 700; }
+.sw-command { color: var(--command); font-weight: 700; }
+
+.gloss { margin-top: 12px; padding: 12px 14px; }
+.gloss h3 { font-size: 15px; margin-bottom: 6px; }
+.gloss dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 4px 24px; }
+.gloss div { font-size: 14px; line-height: 1.55; }
+.gloss dt { display: inline; font-weight: 800; }
+.gloss dd { display: inline; color: var(--ink-2); }
+
+/* 其他段落 */
+section.block { margin-top: 44px; }
+section.block > h2 { font-size: 24px; font-weight: 800; }
+section.block > .lead { max-width: 44em; margin-top: 6px; color: var(--ink-2); }
+.sub-h { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+.model-flag {
+  display: inline-block; font-size: 13px; font-weight: 700; border: 1px solid var(--line);
+  border-radius: 4px; padding: 0 6px; color: var(--ink-2); background: var(--panel-2); vertical-align: 2px;
+}
+.box { margin-top: 14px; padding: 14px; }
+.row-ctl { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.slider { flex: 1 1 240px; min-width: 0; }
+.slider label { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; font-weight: 700; }
+.slider label span { font-weight: 400; color: var(--ink-2); text-align: right; }
+.slider input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--accent); }
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets .chipbtn { min-width: 68px; }
+
+.trow { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+@media (max-width: 700px) { .trow { grid-template-columns: minmax(0, 1fr); } }
+.trow .tl b { display: block; font-size: 15px; }
+.trow .tl span { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.4; }
+.strip { position: relative; height: 30px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+.strip i { position: absolute; top: 3px; bottom: 3px; width: 3px; margin-left: -1px; background: var(--accent); border-radius: 1px; }
+.strip.dense { background: repeating-linear-gradient(90deg, var(--accent) 0 2px, var(--accent-soft) 2px 4px); }
+.strip.starved { background: repeating-linear-gradient(135deg, var(--fault-soft) 0 8px, var(--panel-2) 8px 16px); }
+.strip.bg .fillbg { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); opacity: 0.55; }
+.tcount { font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.tcount.bad { color: var(--fault); font-weight: 700; }
+.budget { display: flex; height: 36px; border-radius: 6px; overflow: hidden; border: 1px solid var(--line); margin-top: 8px; background: var(--panel-2); }
+.budget .used { background: var(--accent); }
+.budget .used.over { background: var(--fault); }
+.budget-labels { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink-2); margin-top: 2px; }
+.readout { margin-top: 10px; font-size: 15px; padding: 8px 10px; border-radius: 6px; background: var(--panel-2); max-width: 46em; }
+.readout.bad { background: var(--fault-soft); }
+
+.plot { margin-top: 10px; width: 100%; overflow: hidden; }
+.plot svg { display: block; }
+.plot text { font-size: 13px; fill: var(--ink-2); font-family: var(--font-body); }
+.plot .ax { stroke: var(--line); stroke-width: 1; }
+.plot .p-set { fill: none; stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.plot .p-v { fill: none; stroke: var(--energy); stroke-width: 2.5; stroke-linejoin: round; }
+.plot .p-i { fill: none; stroke: var(--measure); stroke-width: 2.5; stroke-linejoin: round; }
+.plot .p-lim { fill: none; stroke: var(--fault); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.plot .p-step { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 2 3; }
+.plot .band-cv { fill: var(--accent-soft); }
+.plot .band-cc { fill: var(--fault-soft); }
+.plot .band-t { fill: var(--ink); font-weight: 700; }
+
+.jobs { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 14px; margin-top: 14px; align-items: start; }
+@media (max-width: 800px) { .jobs { grid-template-columns: minmax(0, 1fr); } }
+.joblist { display: grid; gap: 6px; }
+@media (max-width: 800px) { .joblist { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.joblist button {
+  min-height: 44px; text-align: left; border: 1px solid var(--line); background: var(--panel);
+  border-radius: 8px; padding: 4px 10px; font-size: 15px; font-weight: 600;
+}
+.joblist button .n { display: inline-block; width: 1.6em; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.joblist button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.joblist button[aria-pressed="true"] .n { color: var(--on-accent); }
+.jobcard { padding: 16px; }
+.jobcard h3 { font-size: 21px; }
+.jobcard .say { font-size: 17px; margin-top: 4px; }
+.jobcard dl { margin-top: 12px; display: grid; gap: 10px; }
+.jobcard dt { font-size: 13px; font-weight: 800; color: var(--ink-2); }
+.jobcard dd { font-size: 15px; max-width: 46em; }
+.jobcard .back { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; color: var(--accent); font-size: 14px; }
+.rules { margin-top: 14px; padding: 14px; }
+.rules ol { padding-left: 1.4em; display: grid; gap: 6px; max-width: 46em; }
+
+.cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 14px; }
+@media (max-width: 640px) { .cases { grid-template-columns: minmax(0, 1fr); } }
+.casedesc { margin-top: 10px; max-width: 46em; }
+.tray { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; min-height: 48px; padding: 6px; border: 1px dashed var(--line); border-radius: 8px; }
+.tray-empty { font-size: 14px; color: var(--ink-2); align-self: center; padding: 0 6px; }
+.jchip {
+  min-height: 44px; border: 1.5px solid var(--line); background: var(--panel); border-radius: 8px;
+  padding: 4px 10px; font-size: 15px; font-weight: 600; text-align: left; line-height: 1.3; touch-action: manipulation;
+}
+.jchip[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.jchip .mark { font-weight: 800; margin-right: 4px; }
+.jchip.v-ok { border-color: var(--ok); }
+.jchip.v-ok .mark { color: var(--ok); }
+.jchip.v-alt { border-color: var(--energy); }
+.jchip.v-alt .mark { color: var(--energy); }
+.jchip.v-bad { border-color: var(--fault); background: var(--fault-soft); }
+.jchip.v-bad .mark { color: var(--fault); }
+.bins { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
+@media (max-width: 860px) { .bins { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bin { border: 1.5px solid var(--line); border-radius: 8px; background: var(--panel-2); padding: 6px; display: flex; flex-direction: column; gap: 6px; min-height: 104px; }
+.bin.over { border-color: var(--accent); background: var(--accent-soft); }
+.binbtn { min-height: 44px; width: 100%; text-align: left; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 4px 8px; font-weight: 800; font-size: 15px; line-height: 1.3; }
+.binbtn small { display: block; font-weight: 400; font-size: 13px; color: var(--ink-2); }
+.bins.armed .binbtn { border-color: var(--accent); background: var(--accent-soft); }
+.bin .jchip { width: 100%; }
+.fb {
+  margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel); border: 1.5px solid var(--accent);
+  min-height: 3.2em; position: sticky; top: 6px; z-index: 4; font-size: 15px; line-height: 1.55;
+}
+.fb b { display: block; }
+.linkbtn { background: none; border: 0; color: var(--accent); text-decoration: underline; min-height: 44px; padding: 0 4px; font-size: 14px; }
+.find8 { margin-top: 12px; padding-left: 1.5em; display: grid; gap: 8px; max-width: 48em; }
+.find8 li span { display: block; font-size: 14px; color: var(--ink-2); }
+footer { margin: 44px 0 60px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+footer ul { padding-left: 1.3em; max-width: 50em; display: grid; gap: 4px; margin-top: 6px; }
+footer h2 { font-size: 16px; color: var(--ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-live { animation: none; }
+  .piece, .machine, .frame, .machine.moving, .machine.moving .piece { transition: none; }
+  html { scroll-behavior: auto; }
+}
+
+/* 分冊導覽：和進階實驗室一樣放在最上面 */
+.volnav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 0; border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+.volnav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: 9px; color: var(--ink); font-size: 14px; font-weight: 700; text-decoration: none; }
+.volnav a:hover, .volnav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent); }
+.volnav button { margin-left: auto; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel); color: var(--ink); font-size: 18px; cursor: pointer; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<nav class="volnav" aria-label="分冊導航">
+  <a href="./index.html">上冊</a><a href="./middle.html">中冊</a><a href="./advanced.html">進階實驗室</a><a href="./digital.html">數位控制與量測</a><a href="./power-firmware-map.html" aria-current="page">電源韌體全圖</a>
+  <button type="button" id="themeBtn" aria-label="切換深色模式">◐</button>
+</nav>
+<header class="top">
+  <h1>電源韌體在忙什麼</h1>
+  <p class="core"><strong>工作不會變，變的只是誰來做、多久做一次。</strong></p>
+  <nav class="toc" aria-label="段落">
+    <a href="#machine">主圖</a>
+    <a href="#time">時間</a>
+    <a href="#feedback">回授</a>
+    <a href="#jobs">十份工作</a>
+    <a href="#practice">換你排</a>
+  </nav>
+</header>
+
+<main>
+<!-- ===== 第 1 段：主圖 ===== -->
+<section id="machine" aria-label="一台正在跑的電源">
+  <div class="stage">
+    <div class="panel machine-panel area-machine">
+      <div class="machine" id="mach" role="group" aria-label="上排是能量路，下面是韌體的工作方塊">
+        <svg class="wires" id="wires" aria-hidden="true"></svg>
+      </div>
+      <p class="caption" id="machCaption"></p>
+    </div>
+
+    <div class="panel ctl area-arch">
+      <p class="ctl-title">換一種架構（方塊不變，只是搬家）</p>
+      <div class="seg" id="archSeg"></div>
+      <p class="archnote" id="archNote"></p>
+    </div>
+
+    <div class="panel ctl area-scen">
+      <p class="ctl-title">選一個情境</p>
+      <div class="scen-grid" id="scenGrid"></div>
+    </div>
+
+    <div class="panel ctl area-player" id="player">
+      <p class="ptitle" id="pTitle"></p>
+      <p class="p-what" id="pWhat"></p>
+      <div class="player-row">
+        <button class="pbtn" id="btnPrev" type="button" aria-label="上一步">◀<span class="lbl"> 上一步</span></button>
+        <button class="pbtn main" id="btnPlay" type="button">▶ 播放</button>
+        <button class="pbtn" id="btnNext" type="button" aria-label="下一步"><span class="lbl">下一步 </span>▶</button>
+        <span class="pcount num" id="pCount"></span>
+      </div>
+      <div class="dots" id="dots" aria-hidden="true"></div>
+    </div>
+
+    <div class="panel ctl area-step stepcard" id="stepCard" aria-live="polite"></div>
+  </div>
+
+  <div class="panel gloss">
+    <h3>圖上的縮寫</h3>
+    <dl>
+      <div><dt>PFC</dt><dd>：功率因數修正。把市電整流，升壓成穩定的高壓直流。</dd></div>
+      <div><dt>DCDC</dt><dd>：直流轉直流。這裡負責隔離和降壓。</dd></div>
+      <div><dt>DCAC</dt><dd>：直流轉交流。把直流做成要輸出的波形。</dd></div>
+      <div><dt>中斷（ISR）</dt><dd>：時間一到，硬體打斷主程式，先跑的一小段程式。</dd></div>
+      <div><dt>協同核心</dt><dd>：晶片裡的小核心，可以和 CPU 同時跑，專做每拍都要做的計算。</dd></div>
+      <div><dt>DAC</dt><dd>：把數字變成電壓的電路。</dd></div>
+      <div><dt>DDS</dt><dd>：直接數位合成。每拍把相位加一點，得到這一瞬間的波形值。</dd></div>
+      <div><dt>CV／CC／CP</dt><dd>：守電壓／守電流／守功率。</dd></div>
+      <div><dt>有效值（RMS）</dt><dd>：一個週期裡先平方、平均、再開根號。交流的電壓電流都用它講大小。</dd></div>
+    </dl>
+  </div>
+</section>
+
+<!-- ===== 第 2 段：時間 ===== -->
+<section class="block" id="time">
+  <h2>同一段時間裡，誰做了幾次</h2>
+  <p class="lead">快的工作每次只做一點點，慢的工作每次做很多。拉下面的放大鏡，從 10 微秒看到 1 秒。這一段跟著上面選的架構走：<b id="timeArch"></b>。</p>
+  <div class="panel box">
+    <div class="row-ctl">
+      <div class="slider">
+        <label for="winRange">時間放大鏡：這一格有多長 <span class="num" id="winVal"></span></label>
+        <input type="range" id="winRange" min="0" max="1000" step="1" value="400">
+      </div>
+      <div class="presets" id="winPresets" role="group" aria-label="快速選擇時間長度"></div>
+    </div>
+    <div id="timeRows"></div>
+  </div>
+
+  <div class="panel box">
+    <p class="sub-h">這一拍有多少時間 <span class="model-flag">示意，不是量到的數字</span></p>
+    <p style="max-width:46em">最快的中斷每一拍都會來。它每次花的時間，要比一拍短很多，剩下的時間才輪得到慢的工作。把它拉長看看。</p>
+    <div class="slider" style="margin-top:8px">
+      <label for="fastRange">最快那件事每次花多久 <span class="num" id="fastVal"></span></label>
+      <input type="range" id="fastRange" min="1" max="12" step="0.5" value="3">
+    </div>
+    <div class="budget" id="budget" role="img" aria-label="一拍的時間預算"></div>
+    <div class="budget-labels"><span>一拍開始</span><span id="beatLabel"></span></div>
+    <p class="readout" id="budgetRead" aria-live="polite"></p>
+  </div>
+</section>
+
+<!-- ===== 第 3 段：回授 ===== -->
+<section class="block" id="feedback">
+  <h2>回授：動手試 <span class="model-flag">示意模型，不是實機數據</span></h2>
+  <p class="lead">設定是 100 V。第 10 次計算時把負載接上去。韌體每算一次，就把「設定減實際」的差乘上修正力道，加到命令上。為了看得清楚，電源的內阻故意畫得很大。</p>
+  <div class="panel box">
+    <div class="row-ctl">
+      <div class="slider">
+        <label for="fbLoad">負載大小 <span class="num" id="fbLoadVal"></span></label>
+        <input type="range" id="fbLoad" min="2" max="20" step="0.5" value="8">
+      </div>
+      <div class="slider">
+        <label for="fbGain">修正力道 <span class="num" id="fbGainVal"></span></label>
+        <input type="range" id="fbGain" min="0" max="2.6" step="0.05" value="0.5">
+      </div>
+      <div class="slider">
+        <label for="fbLim">限流值 <span class="num" id="fbLimVal"></span></label>
+        <input type="range" id="fbLim" min="4" max="24" step="0.5" value="15">
+      </div>
+    </div>
+    <div class="presets" role="group" aria-label="直接看四種結果" style="margin-top:6px" id="fbPresets"></div>
+    <div class="plot" id="fbPlot"></div>
+    <p class="readout" id="fbRead" aria-live="polite"></p>
+    <p style="font-size:14px;color:var(--ink-2);margin-top:8px;max-width:48em">模型裡超過限流的 1.05 倍才切到守電流，連續 8 次不需要壓低才切回守電壓。全部數字都是為了示範編的。</p>
+  </div>
+</section>
+
+<!-- ===== 第 4 段：工作卡 ===== -->
+<section class="block" id="jobs">
+  <h2>十份工作，一份一張卡</h2>
+  <p class="lead">同一份工作，在三種電源裡各放在哪裡。</p>
+  <div class="jobs">
+    <div class="joblist" id="jobList" role="group" aria-label="選一份工作"></div>
+    <article class="panel jobcard" id="jobCard" aria-live="polite"></article>
+  </div>
+  <div class="panel rules">
+    <p class="sub-h">放哪裡，問三個問題</p>
+    <ol>
+      <li><b>晚多久會壞東西？</b>微秒：交給硬體或最快的中斷。毫秒：定時工作。秒：主迴圈。</li>
+      <li><b>每次要算多少？</b>算很多就拆開：快的只收集，慢的才計算。每拍只累加、主迴圈才開根號算有效值，就是這樣拆。</li>
+      <li><b>它壞掉時，誰還能把輸出關掉？</b>保護不能只靠會當機的那一顆。</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ===== 第 5 段：練習 ===== -->
+<section class="block" id="practice">
+  <h2>換你排：三個沒看過的架構</h2>
+  <p class="lead">把 8 份工作放進四個位置。先點一份工作，再點要放的位置；用滑鼠也可以直接拖。每放一個會說理由。有些工作不只一個答案，會告訴你取捨。</p>
+  <div class="cases" id="caseSeg" role="group" aria-label="選一個案子"></div>
+  <p class="casedesc" id="caseDesc"></p>
+  <div class="exarea">
+  <div class="tray" id="tray" aria-label="還沒放的工作"></div>
+  <div class="fb" id="exFb" aria-live="polite"></div>
+  <div class="bins" id="bins"></div>
+  <button class="linkbtn" id="exReset" type="button">這個案子重排</button>
+  </div>
+
+  <div class="panel box">
+    <p class="sub-h">打開陌生的電源專案，先找這 8 樣</p>
+    <p style="max-width:46em;color:var(--ink-2)">每一樣下面是找法。檔名每個專案都不同，找法一樣。</p>
+    <ol class="find8">
+      <li>主迴圈和中斷在哪<span>從 <code>main()</code> 往下找無窮迴圈；再搜尋「註冊中斷」的地方，列出每一個中斷。</span></li>
+      <li>最快的中斷多久一次<span>看計時器或 PWM 的週期暫存器，自己用時脈算一次。註解可能是舊的，以設定值為準。</span></li>
+      <li>ADC 的結果放哪<span>從讀 ADC 的那一行往後追：存到哪個變數、誰累加、誰換算成伏特。</span></li>
+      <li>輸出的出口是什麼（PWM 還是 DAC）<span>找最後寫進硬體的那個值。寫 PWM 比較值，或寫 DAC，兩種都常見。</span></li>
+      <li>目標值從哪來<span>從通訊命令一路追到修正輸出用的那個「目標」變數，中間通常有限幅和斜線。</span></li>
+      <li>誰能關掉輸出<span>搜尋所有會關 PWM、清 DAC、斷繼電器的地方，包括硬體跳脫的設定。</span></li>
+      <li>狀態機在哪<span>找 <code>switch</code> 加一個「目前狀態」變數，再找「等多久」的常數。</span></li>
+      <li>設定和校正值存在哪<span>搜尋寫 EEPROM 或 Flash 的函式，看開機時誰把它讀回來、壞了用什麼預設值。</span></li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<footer>
+  <h2>範圍和界線</h2>
+  <ul>
+    <li>三種架構、情境、時間和門檻全部是教學虛構，用來說明分工，不是任何產品的規格或實測。</li>
+    <li>「這一拍有多少時間」和「回授：動手試」是簡化模型，不能拿來選元件或驗收保護。</li>
+    <li>主圖上流動的點表示「這一段有電」，不表示韌體在那裡執行。亮起的方塊才是韌體在做事。</li>
+    <li>PI、濾波、DDS 和量測的數學，在 <a href="./digital.html">數位控制與量測</a>。這一頁是它前面的全圖。</li>
+  </ul>
+</footer>
+</div>
+
+<script>
+'use strict';
+document.getElementById('themeBtn').addEventListener('click', function () {
+  const root = document.documentElement;
+  root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+  try { localStorage.setItem('ee.theme', root.dataset.theme); } catch (e) { /* 存不了就只換這一次 */ }
+});
+
+/* =========================================================
+   資料
+   ========================================================= */
+
+/* 十份工作（卡片內容）。solo＝單核例子，multi＝多核例子，都是教學虛構。 */
+const JOBS = [
+  { id: 'init', name: '開機準備',
+    say: '時脈、腳位、周邊、變數先放到安全值，最後才開中斷。',
+    ifnot: '腳位亂跳，功率級可能誤動作。',
+    often: '開機一次。這裡順序比速度重要：先安全，再開中斷。',
+    solo: 'CPU 自己從頭做到尾，最後一步才開中斷、進主迴圈。',
+    multi: '每一顆核心、每一顆 MCU 都要各自做一次，還要約好誰先誰後。',
+    other: '任何用 MCU 的電源都有。打開專案先看「PWM 腳在開機時被設成什麼」。' },
+  { id: 'sched', name: '排時間',
+    say: '決定每件事多久做一次。',
+    ifnot: '急的事被慢的事擋住。',
+    often: '它自己就是節奏：一個計時器中斷，加一個主迴圈。',
+    solo: '一個計時器中斷同時叫醒 CPU 和協同核心。主迴圈裡再用計數分出 5 ms、1 秒的工作。',
+    multi: '主核心一個 12.5 µs 的中斷。保護 MCU 有自己的 2 ms、20 ms 工作，不受主核心影響。',
+    other: '小 MCU 常是一個 ADC 或 PWM 中斷，加一個 1 ms 的計數。用了即時作業系統也一樣，只是換它幫你排。' },
+  { id: 'wave', name: '產生波形',
+    say: '算出這一瞬間輸出該是多少。',
+    ifnot: '沒有輸出，或波形變形。',
+    often: '每一拍都要，十幾微秒一次。波形是一點一點接起來的，漏一拍就缺一點。',
+    solo: 'CPU 中斷：DDS 每拍把相位加一點，查表得到這一瞬間的值。',
+    multi: '主核心的中斷，每 12.5 µs 一次。做法一樣。',
+    other: '直流電源沒有波形。這份工作縮成緩啟動的一條斜線，之後目標就是固定值。' },
+  { id: 'meas', name: '量測',
+    say: '讀電壓電流，換算成伏特、安培、有效值、功率。',
+    ifnot: '修正和保護都變瞎子。',
+    often: '拆成兩半。每拍讀一次、累加起來：很快，做很少。大約每個輸出週期算一次有效值：比較慢，做很多。',
+    solo: '協同核心每拍讀 ADC 並累加，主迴圈再算有效值和功率。',
+    multi: '一樣拆兩半：協同核心每拍累加，主核心其餘的時間換算。',
+    other: '小 MCU 用內建 ADC，在 ADC 中斷裡直接拿結果。直流不用算有效值，常做平均或濾波。' },
+  { id: 'ctrl', name: '修正輸出',
+    say: '比較目標和實際，把差額補回去。超過限流就改成守電流。',
+    ifnot: '帶載電壓掉，過載時沒有節制。',
+    often: '交流電源常常每個輸出週期算一次，因為它修的是有效值。算出來的補償，再每拍加進參考電壓並限幅。',
+    solo: '主迴圈算要補多少，協同核心每拍把補償加進參考電壓並限幅。',
+    multi: '主核心其餘的時間算，結果交給中斷裡的波形使用。',
+    other: '小降壓電源每次 ADC 中斷都修，算完直接改 PWM duty（開關導通的比例）。也有電源是把參考值送到 DAC，再由類比電路控制功率橋。工作一樣，出口不同。' },
+  { id: 'prot', name: '保護',
+    say: '發現危險、記住、關掉、等人清除。',
+    ifnot: '燒機、傷人。',
+    often: '分層做。最快的每拍看（短路、尖峰過流），中間的收波形，慢的大約每 1 ms 掃描全部。',
+    solo: '分三層：協同核心每拍看最快的，CPU 中斷收波形，主迴圈掃描全部並記住。',
+    multi: '協同核心看輸出端的短路。保護 MCU 看前級、溫度、風扇，而且能自己把前級關掉：主核心當掉也關得掉。',
+    other: '最快的保護通常交給硬體：比較器直接關 PWM。韌體負責設門檻、記住故障、等人清除。' },
+  { id: 'seq', name: '開關機順序',
+    say: '一級一級開，反著順序關。',
+    ifnot: '突波，或電容沒充飽就帶載。',
+    often: '幾毫秒看一次就夠。它等的時間是毫秒到秒，不需要快。',
+    solo: '主迴圈 5 ms 看一次，每一級等一段固定的時間。',
+    multi: '主核心決定順序，保護 MCU 動腳位並回報。每一級等到「確認起來了」才往下，不是只數時間。',
+    other: '就是一個狀態機。找 switch-case 和「等多久」的常數。' },
+  { id: 'comm', name: '對外溝通',
+    say: '收設定、回量測值。',
+    ifnot: '使用者無法控制，也看不到。',
+    often: '主迴圈。人和上位機多等幾毫秒沒有感覺。',
+    solo: '主迴圈解讀命令，更新設定。',
+    multi: '主核心對外；對內還多一條和保護 MCU 的通訊，要防斷線。',
+    other: 'UART、I2C、CAN 都算。收發交給硬體或中斷，解讀命令放主迴圈。' },
+  { id: 'cal', name: '校正與記憶',
+    say: '修掉每台機器的誤差，斷電也記得。',
+    ifnot: '每台讀值都不同。',
+    often: '主迴圈，需要時才做。但校正係數每一拍都在用。',
+    solo: '主迴圈，存在外部記憶體，開機時讀回來檢查。',
+    multi: '主核心，存兩份。一份寫到一半斷電，還有另一份。',
+    other: '小 MCU 常存在內部 Flash。重點一樣：寫入很慢，不能擋到快的工作。' },
+  { id: 'therm', name: '散熱與照顧',
+    say: '讀溫度、調風扇、偵測風扇壞。',
+    ifnot: '過熱，壽命變短，甚至燒毀。',
+    often: '1 秒調一次，溫度變得慢。風扇故障大約每 1 ms 看一次。',
+    solo: '主迴圈，1 秒調一次風扇。',
+    multi: '整份搬到保護 MCU。主核心再忙，風扇也照轉。',
+    other: '沒有風扇的小電源也要看溫度，過熱就降低輸出或關機。' }
+];
+const JOB_NAME = { par: '多台並聯' };
+JOBS.forEach(function (j) { JOB_NAME[j.id] = j.name; });
+
+/* 能量路的節點 */
+const NODES_AC = [
+  { id: 'ac', name: '市電輸入', code: '' },
+  { id: 'pfc', name: '升壓整流', code: 'PFC' },
+  { id: 'dcdc', name: '隔離降壓', code: 'DCDC' },
+  { id: 'dcac', name: '做出波形', code: 'DCAC' },
+  { id: 'relay', name: '繼電器', code: '' },
+  { id: 'out', name: '負載', code: '' }
+];
+const NODES_BUCK = [
+  { id: 'in', name: '輸入電源', code: '' },
+  { id: 'sw', name: '開關', code: 'PWM' },
+  { id: 'lc', name: '電感電容', code: '' },
+  { id: 'out', name: '負載', code: '' }
+];
+/* 節點每種狀態：顯示的字、樣式 */
+const NODE_STATE = {
+  ac: { off: ['等待', ''], on: ['接上', 'live'] },
+  pfc: { off: ['關', ''], on: ['開', 'live'] },
+  dcdc: { off: ['關', ''], on: ['開', 'live'] },
+  dcac: { off: ['關', ''], ena: ['已允許', 'ready'], zero: ['波形為零', 'ready'], run: ['輸出中', 'live'] },
+  relay: { open: ['斷開', ''], closed: ['接通', 'live'] },
+  out: { none: ['沒有輸出', ''], light: ['帶載', 'live'], heavy: ['重載', 'live'], short: ['短路', 'fault'] },
+  in: { off: ['電壓不夠', ''], on: ['有電', 'live'] },
+  sw: { off: ['PWM 關', ''], run: ['PWM 動作', 'live'], trip: ['被硬體關掉', 'fault'] },
+  lc: { empty: ['沒電', ''], charged: ['有電', 'live'], falling: ['放電中', 'ready'] }
+};
+/* 每一段線有沒有電：只由節點狀態決定 */
+function segLiveAC(e) {
+  return [e.ac === 'on', e.pfc === 'on', e.dcdc === 'on', e.dcac === 'run', e.dcac === 'run' && e.relay === 'closed'];
+}
+function segLiveBuck(e) {
+  return [e.in === 'on', e.sw === 'run', e.lc === 'charged' || e.lc === 'falling'];
+}
+
+/* 三種架構：框（誰來做）和方塊（工作）放在哪。
+   方塊的 part 用來讓情境指到「同一份工作的哪一半」。main:true 是主要的那一塊，切換架構時它會搬家。 */
+const ARCH = {
+  solo: {
+    label: '單核交流電源', small: '一顆 CPU ＋ 協同核心',
+    note: '教學虛構的交流電源：一顆 MCU。CPU 中斷和協同核心由同一個計時器觸發，每 10.4 µs 一拍；其他都在主迴圈。',
+    caption: '這一台的出口是 DAC：修正結果送到 DAC，再由後面的類比電路控制功率橋，韌體沒有直接算 PWM duty。',
+    family: 'ac', nodes: NODES_AC, beat: 1 / 96000,
+    frames: [
+      { id: 'cla', name: '協同核心（和 CPU 同時跑）', rate: '每 10.4 µs' },
+      { id: 'isr', name: 'CPU 中斷', rate: '每 10.4 µs（96 kHz）' },
+      { id: 'main', name: 'CPU 主迴圈', rate: '約 1 ms 轉一圈，裡面再分 5 ms、1 秒' }
+    ],
+    rows: [[['isr', 0.5], ['cla', 0.5]], [['main', 1]]],
+    pieces: [
+      { job: 'meas', frame: 'cla', when: '每拍累加', part: 'fast', main: true },
+      { job: 'prot', frame: 'cla', when: '短路、過流', part: 'fast' },
+      { job: 'ctrl', frame: 'cla', when: '加進參考', part: 'fast' },
+      { job: 'wave', frame: 'isr', when: '每拍算一點', part: 'fast', main: true },
+      { job: 'sched', frame: 'isr', when: '計時器中斷', part: 'fast', main: true },
+      { job: 'prot', frame: 'isr', when: '看旗標', part: 'mid' },
+      { job: 'init', frame: 'main', when: '開機一次', main: true },
+      { job: 'ctrl', frame: 'main', when: '每輸出週期', part: 'slow', main: true },
+      { job: 'prot', frame: 'main', when: '約 1 ms 掃', part: 'slow', main: true },
+      { job: 'seq', frame: 'main', when: '5 ms', main: true },
+      { job: 'comm', frame: 'main', when: '主迴圈', main: true },
+      { job: 'cal', frame: 'main', when: '主迴圈', main: true },
+      { job: 'therm', frame: 'main', when: '1 秒', main: true },
+      { job: 'meas', frame: 'main', when: '算有效值', part: 'slow' },
+      { job: 'sched', frame: 'main', when: '輪流做', part: 'slow' }
+    ]
+  },
+  multi: {
+    label: '多核交流電源', small: '雙核 ＋ 保護 MCU',
+    note: '教學虛構的交流電源：一顆雙核 MCU（主核心帶協同核心、第二核心），再加一顆專管前級、溫度和風扇的保護 MCU。主核心中斷 80 kHz，每 12.5 µs 一拍。',
+    caption: '工作和單核那台一樣，只是搬家。多台並聯是延伸工作，單機用不到。',
+    family: 'ac', nodes: NODES_AC, beat: 12.5e-6,
+    frames: [
+      { id: 'cla', name: '協同核心', rate: '每 12.5 µs' },
+      { id: 'isr', name: '主核心中斷', rate: '每 12.5 µs（80 kHz）' },
+      { id: 'cpu1', name: '主核心其餘的工作', rate: '定時工作和主迴圈' },
+      { id: 'mcu', name: '保護 MCU（另一顆晶片）', rate: '2 ms、20 ms 的工作' },
+      { id: 'cpu2', name: '第二核心', rate: '自己的時基' }
+    ],
+    rows: [[['isr', 0.5], ['cla', 0.5]], [['cpu1', 1]], [['mcu', 0.62], ['cpu2', 0.38]]],
+    pieces: [
+      { job: 'meas', frame: 'cla', when: '每拍累加', part: 'fast', main: true },
+      { job: 'prot', frame: 'cla', when: '輸出短路', part: 'fast' },
+      { job: 'wave', frame: 'isr', when: '每拍算一點', part: 'fast', main: true },
+      { job: 'sched', frame: 'isr', when: '計時器中斷', part: 'fast', main: true },
+      { job: 'init', frame: 'cpu1', when: '開機一次', main: true },
+      { job: 'ctrl', frame: 'cpu1', when: '每輸出週期', part: 'slow', main: true },
+      { job: 'seq', frame: 'cpu1', when: '決定順序', main: true },
+      { job: 'comm', frame: 'cpu1', when: '對外、對內', main: true },
+      { job: 'cal', frame: 'cpu1', when: '存兩份', main: true },
+      { job: 'meas', frame: 'cpu1', when: '算有效值', part: 'slow' },
+      { job: 'prot', frame: 'cpu1', when: '慢的過流', part: 'slow' },
+      { job: 'prot', frame: 'mcu', when: '前級、過溫', part: 'front', main: true },
+      { job: 'therm', frame: 'mcu', when: '溫度、風扇', main: true },
+      { job: 'seq', frame: 'mcu', when: '動腳位回報', part: 'pins' },
+      { job: 'init', frame: 'mcu', when: '各自做', part: 'mcu' },
+      { job: 'sched', frame: 'mcu', when: '2/20 ms', part: 'slow' },
+      { job: 'par', frame: 'cpu2', when: '延伸工作', main: true, ext: true },
+      { job: 'init', frame: 'cpu2', when: '各自做', part: 'cpu2' }
+    ]
+  },
+  buck: {
+    label: '小降壓電源', small: '一顆小 MCU',
+    note: '一般例子，不是某個產品：一顆小 MCU 控制的降壓電源，輸出固定直流。沒有 PFC、DCDC、DCAC、繼電器這一串。',
+    caption: '這是一般例子，不是某個產品。出口是直接改 PWM duty（開關導通的比例）。最快的保護交給比較器，不經過韌體。',
+    family: 'buck', nodes: NODES_BUCK, beat: 10e-6,
+    frames: [
+      { id: 'hw', name: '硬體自己做', rate: '比較器，不經過韌體' },
+      { id: 'isr', name: 'ADC 中斷', rate: '約 100 kHz' },
+      { id: 'ms', name: '1 ms 工作', rate: '每毫秒一次' },
+      { id: 'main', name: '主迴圈', rate: '有空就做' }
+    ],
+    rows: [[['hw', 0.4], ['isr', 0.6]], [['ms', 0.5], ['main', 0.5]]],
+    pieces: [
+      { job: 'prot', frame: 'hw', when: '比較器跳脫', part: 'fast', main: true },
+      { job: 'meas', frame: 'isr', when: '每次中斷', part: 'fast', main: true },
+      { job: 'ctrl', frame: 'isr', when: '改 duty', part: 'fast', main: true },
+      { job: 'seq', frame: 'ms', when: '1 ms', main: true },
+      { job: 'wave', frame: 'ms', when: '緩啟動斜線', main: true },
+      { job: 'sched', frame: 'ms', when: '1 ms 計數', main: true },
+      { job: 'prot', frame: 'ms', when: '慢保護', part: 'slow' },
+      { job: 'comm', frame: 'main', when: '主迴圈', main: true },
+      { job: 'therm', frame: 'main', when: '主迴圈', main: true },
+      { job: 'cal', frame: 'main', when: '主迴圈', main: true },
+      { job: 'init', frame: 'main', when: '開機一次', main: true }
+    ]
+  }
+};
+const ARCH_ORDER = ['solo', 'multi', 'buck'];
+
+/* 情境。每一步是一筆資料：節點狀態 e、示波器 scope、狀態字 status、
+   亮起的工作 act（[工作, 哪一半, 連到哪些硬體]），以及三句話。畫面全部從這一筆畫出來。 */
+function E(ac, pfc, dcdc, dcac, relay, out) {
+  return { ac: ac ? 'on' : 'off', pfc: pfc ? 'on' : 'off', dcdc: dcdc ? 'on' : 'off', dcac: dcac, relay: relay, out: out };
+}
+function B(inp, sw, lc, out) { return { in: inp ? 'on' : 'off', sw: sw, lc: lc, out: out }; }
+const FLAT0 = { set: [0, 0], act: [0, 0] };
+const FLAT1 = { set: [1, 1], act: [1, 1] };
+
+const SCEN_LIST = [
+  { id: 'boot', name: '開機' },
+  { id: 'on', name: '按 ON' },
+  { id: 'run', name: '正常輸出' },
+  { id: 'load', name: '負載加重' },
+  { id: 'short', name: '短路' },
+  { id: 'off', name: '按 OFF' },
+  { id: 'clear', name: '清除故障' }
+];
+
+const SCEN_SOLO = {
+  boot: [
+    { title: '上電：先把自己整理好', e: E(0, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['init', null, '']],
+      what: '機器剛上電，功率級全部還沒開。',
+      fw: '開機準備把時脈、腳位、周邊、變數放到安全值，最後才打開中斷，然後進主迴圈。',
+      ifnot: '腳位在設定好之前亂跳，功率級可能誤動作。' },
+    { title: '風扇先轉，再檢查風扇', e: E(0, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['seq', null, ''], ['therm', null, '']],
+      what: '風扇先轉起來，等它轉穩，再檢查轉速。',
+      fw: '開關機順序負責數時間、換下一步。',
+      ifnot: '風扇有問題還把功率級開起來，之後會過熱。' },
+    { title: '接上市電，等它穩', e: E(1, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['seq', null, 'c:ac']],
+      what: '風扇沒問題，接上市電，再等一段時間。',
+      fw: '開關機順序打開輸入，然後等。',
+      ifnot: '前一步還沒穩就開下一級，容易有突波。' },
+    { title: '開 PFC，再檢查', e: E(1, 1, 0, 'off', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['seq', null, 'c:pfc']],
+      what: '開 PFC（升壓整流），開完檢查電壓有沒有到。',
+      fw: '開關機順序打開 PFC，然後檢查它有沒有起來。',
+      ifnot: 'PFC 沒起來就往下開，後面幾級沒有穩定的直流可用。' },
+    { title: '開 DCDC', e: E(1, 1, 1, 'off', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['seq', null, 'c:dcdc']],
+      what: '開 DCDC（隔離降壓）。',
+      fw: '開關機順序一級一級往後開。',
+      ifnot: '順序亂了，電容沒充飽就帶載。' },
+    { title: '允許 DCAC', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '開機中',
+      act: [['seq', null, 'c:dcac']],
+      what: '允許 DCAC 工作。這時波形命令還是零，繼電器也還斷開，所以沒有輸出。',
+      fw: '開關機順序把最後一級準備好。',
+      ifnot: '' },
+    { title: '自我測試，進待機', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '待機',
+      act: [['seq', null, ''], ['cal', null, '']],
+      what: '做自我測試：記憶體、校正值。通過就進待機，等人按 ON。',
+      fw: '開關機順序跑完整串，把機器狀態切到待機。',
+      ifnot: '校正值壞了還輸出，讀值就不準。' }
+  ],
+  on: [
+    { title: '收到 ON', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '待機',
+      act: [['comm', null, ''], ['seq', null, '']],
+      what: 'ON 的命令進來。機器原本在待機：前面幾級都開著，繼電器斷開。',
+      fw: '對外溝通收到命令，交給開關機順序。',
+      ifnot: '使用者無法控制。' },
+    { title: '選波形和起始相位', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '準備輸出',
+      act: [['seq', null, ''], ['wave', null, '']],
+      what: '先決定要輸出哪一種波形、從哪個相位開始。',
+      fw: '開關機順序把這次輸出要用的波形和起始相位選好。',
+      ifnot: '一開始的波形不是設定的樣子。' },
+    { title: '繼電器接通，等 30 ms', e: E(1, 1, 1, 'ena', 'closed', 'none'), scope: FLAT0, status: '準備輸出',
+      act: [['seq', null, 'c:relay']],
+      what: '輸出繼電器接通。接點剛碰到時會彈跳，所以等 30 ms。這時波形還是零。',
+      fw: '開關機順序接通繼電器，然後數 30 ms。',
+      ifnot: '接點還在彈就送電，接點會打火花，輸出有突波。' },
+    { title: '設好起始相位，波形開始', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: { set: [1, 1], act: [0.93, 0.93] }, status: '輸出中',
+      act: [['wave', null, 'c:dcac'], ['sched', 'fast', '']],
+      what: '起始相位設好，波形開始送出去。負載有電了。',
+      fw: '產生波形開始每一拍算出一個輸出值。',
+      ifnot: '沒有輸出，或波形變形。' },
+    { title: '補償開始工作', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['meas', 'fast', 'm:out'], ['ctrl', 'slow', 'c:dcac'], ['wave', null, 'c:dcac']],
+      what: '帶了負載，實際電壓會比設定低一點。補償開始把它補回來。',
+      fw: '量測讀回輸出的電壓電流。修正輸出比較目標和實際，把差額補回去。',
+      ifnot: '帶載後電壓比設定低，沒有人補。' }
+  ],
+  run: [
+    { title: '最快的一拍：算波形、讀 ADC', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['wave', null, 'c:dcac'], ['meas', 'fast', 'm:out'], ['ctrl', 'fast', ''], ['sched', 'fast', '']],
+      what: '輸出穩定。最快的一拍每 10.4 µs 來一次（96 kHz）。',
+      fw: 'CPU 中斷用 DDS 算出這一瞬間的輸出值。同一拍，協同核心讀 ADC、把數值累加起來，也把補償加進參考電壓並限幅。',
+      ifnot: '沒有輸出，或波形變形。',
+      multi: '這一台的中斷是 80 kHz，每 12.5 µs 一拍。補償由主核心的中斷加進波形。' },
+    { title: '約每個輸出週期：算有效值、算補償', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['meas', 'slow', ''], ['ctrl', 'slow', '']],
+      what: '60 Hz 時大約每 16.7 ms 一次。',
+      fw: '主迴圈把協同核心累加的結果換算成有效值和功率，再比較目標和實際，算出要補多少。',
+      ifnot: '修正和保護都變瞎子，帶載電壓會掉。' },
+    { title: '約每 1 ms：掃一遍保護', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['prot', 'slow', ''], ['sched', 'slow', '']],
+      what: '主迴圈大約 1 ms 轉一圈。',
+      fw: '每一圈掃描全部的保護條件，也看輸出旗標和外部輸入。',
+      ifnot: '出了問題沒有人發現。' },
+    { title: '每 5 ms、每 1 秒：其他的事', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['seq', null, ''], ['cal', null, ''], ['comm', null, ''], ['therm', null, '']],
+      what: '這些事慢，但每次做的事多。',
+      fw: '每 5 ms：機器狀態機、事件。有空時：通訊、校正。每 1 秒：讀溫度、調風扇。',
+      ifnot: '設定進不來、讀值不準、機器過熱。' }
+  ],
+  load: [
+    { title: '負載變重', e: E(1, 1, 1, 'run', 'closed', 'heavy'), scope: { set: [1, 1], act: [0.96, 0.96] }, status: '輸出中・守電壓（CV）',
+      act: [['meas', 'fast', 'm:out'], ['ctrl', 'slow', 'c:dcac']],
+      what: '負載變重，電流上升。',
+      fw: '量測照常讀。修正輸出還在守電壓，把掉下去的電壓補回來。',
+      ifnot: '帶載電壓掉。' },
+    { title: '電流超過限流的 1.05 倍', e: E(1, 1, 1, 'run', 'closed', 'heavy'), scope: { set: [1, 1], act: [0.96, 0.96] }, status: '切換中：CV → CC',
+      act: [['meas', 'slow', 'm:out'], ['ctrl', 'slow', '']],
+      what: '有效電流超過限流設定的 1.05 倍。',
+      fw: '修正輸出從守電壓（CV）切到守電流（CC）。前提是使用者開了限流；沒開的話，超過設定就直接當過流關機。',
+      ifnot: '過載時沒有節制。' },
+    { title: '把參考電壓往下修', e: E(1, 1, 1, 'run', 'closed', 'heavy'), scope: { set: [1, 1], act: [0.96, 0.62] }, status: '輸出中・守電流（CC）',
+      act: [['ctrl', 'slow', 'c:dcac'], ['ctrl', 'fast', ''], ['meas', 'slow', 'm:out']],
+      what: '輸出電壓下降，電流停在限流值。虛線還是使用者的設定，實線是實際輸出。',
+      fw: '每次計算都把參考電壓往下修一點。',
+      ifnot: '電流一直超過限流。' },
+    { title: '負載恢復，回到守電壓', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: { set: [1, 1], act: [0.62, 1] }, status: '輸出中・守電壓（CV）',
+      act: [['ctrl', 'slow', 'c:dcac'], ['meas', 'slow', 'm:out']],
+      what: '負載變回來了。',
+      fw: '要連續 8 次算出「不需要壓低」，才切回守電壓。',
+      ifnot: '只看一次就切回去，會在邊界來回跳。' }
+  ],
+  short: [
+    { title: '輸出被短路', e: E(1, 1, 1, 'run', 'closed', 'short'), scope: { set: [1, 1], act: [1, 0.04] }, status: '輸出中',
+      act: [['meas', 'fast', 'm:out']],
+      what: '輸出端被短路。電壓掉到接近零，電流衝到頂。',
+      fw: '這一刻韌體還不知道。量測這一拍讀到的數字已經不對了。',
+      ifnot: '' },
+    { title: '協同核心先看到，鎖住旗標', e: E(1, 1, 1, 'run', 'closed', 'short'), scope: { set: [1, 1], act: [0.04, 0.04] }, status: '短路旗標已鎖住', fault: true,
+      act: [['prot', 'fast', 'm:out']],
+      what: '協同核心每一拍都在看。',
+      fw: '電壓接近零，而且電流讀值頂到上限：協同核心鎖住短路旗標。',
+      ifnot: '等慢的工作來發現就太晚了。' },
+    { title: 'CPU 中斷把波形收到零', e: E(1, 1, 1, 'run', 'closed', 'short'), scope: { set: [1, 0], act: [0.04, 0] }, status: '短路旗標已鎖住', fault: true,
+      act: [['prot', 'mid', ''], ['wave', null, 'c:dcac']],
+      what: 'CPU 中斷每隔幾拍看一次旗標。',
+      fw: '看到旗標，波形開始收到零。',
+      ifnot: '波形命令還在，功率級繼續往短路送電。' },
+    { title: '主迴圈進故障狀態', e: E(1, 1, 1, 'zero', 'closed', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', ''], ['seq', null, '']],
+      what: '主迴圈大約 1 ms 轉一圈，掃到旗標。',
+      fw: '把機器切到故障狀態。',
+      ifnot: '只收了波形，機器還以為自己在正常輸出。' },
+    { title: '關 DCAC、重設 DAC', e: E(1, 1, 1, 'off', 'closed', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['seq', null, 'c:dcac']],
+      what: 'DCAC 關掉，DAC 重設。',
+      fw: '故障狀態的第一件事：把最後一級關掉。',
+      ifnot: '' },
+    { title: '等一下才斷開繼電器', e: E(1, 1, 1, 'off', 'open', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['seq', null, 'c:relay']],
+      what: '等電流沒了才斷開輸出繼電器。這一台把短路當成輸出端的故障，所以 PFC、DCDC 保持開著，清除後比較快回來。',
+      fw: '先讓電流沒了，再斷接點。',
+      ifnot: '帶著電流斷開，接點會拉電弧。',
+      src: '對照：如果壞的是前級（PFC 過壓欠壓、市電失效等），接著也會把 PFC、DCDC 關掉。' },
+    { title: '等人按清除', e: E(1, 1, 1, 'off', 'open', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', '']],
+      what: '故障被記住。機器停在這裡，等人處理。',
+      fw: '保護不會自己恢復，要等「清除故障」。',
+      ifnot: '短路還在就自己重開，會一直打在短路上。' }
+  ],
+  off: [
+    { title: '收到 OFF', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['comm', null, ''], ['seq', null, '']],
+      what: 'OFF 的命令進來。',
+      fw: '對外溝通收到命令，交給開關機順序。',
+      ifnot: '使用者關不掉輸出。' },
+    { title: '波形收到零', e: E(1, 1, 1, 'run', 'closed', 'light'), scope: { set: [1, 0], act: [1, 0] }, status: '關閉中',
+      act: [['wave', null, 'c:dcac'], ['seq', null, '']],
+      what: '先把波形收到零。繼電器還接著。',
+      fw: '產生波形把輸出收到零。',
+      ifnot: '' },
+    { title: '停 30 ms', e: E(1, 1, 1, 'zero', 'closed', 'none'), scope: FLAT0, status: '關閉中',
+      act: [['seq', null, '']],
+      what: '波形到零之後停 30 ms，讓逆電流卸載。',
+      fw: '開關機順序數 30 ms。',
+      ifnot: '' },
+    { title: '參考電壓收到零，回待機', e: E(1, 1, 1, 'ena', 'closed', 'none'), scope: FLAT0, status: '待機',
+      act: [['seq', null, 'c:dcac'], ['ctrl', 'fast', '']],
+      what: '參考電壓收到零，機器回到待機。',
+      fw: '開關機順序把狀態切回待機。',
+      ifnot: '' },
+    { title: '待機的第一步才斷繼電器', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '待機',
+      act: [['seq', null, 'c:relay']],
+      what: '到了待機，第一步才斷開繼電器。順序的重點：先沒電流，再斷接點。',
+      fw: '開關機順序斷開繼電器。',
+      ifnot: '帶著電流斷開，接點會拉電弧，壽命變短。' }
+  ],
+  clear: [
+    { title: '故障鎖住中', e: E(1, 1, 1, 'off', 'open', 'none'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', '']],
+      what: '接著短路的例子，短路已經排除：DCAC 關了，繼電器斷了，PFC、DCDC 還開著。故障旗標鎖著。',
+      fw: '保護記住故障，不會自己恢復。',
+      ifnot: '原因還在就自己重開，會反覆打在故障上。' },
+    { title: '按清除，回待機', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '待機',
+      act: [['comm', null, ''], ['prot', 'slow', ''], ['prot', 'fast', ''], ['seq', null, 'c:dcac']],
+      what: '清除的命令進來。',
+      fw: '清掉錯誤旗標，也清掉協同核心裡鎖住的短路旗標。重新允許 DCAC，回到待機。',
+      ifnot: '機器永遠停在故障。' },
+    { title: '對照：如果壞的是前級', e: E(0, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '清除後重跑開機順序',
+      act: [['seq', null, '']],
+      what: '前級故障（PFC 過壓欠壓、市電失效等）時，PFC、DCDC 也已經關了。',
+      fw: '清除之後，要重跑一次開機順序。',
+      ifnot: '' }
+  ]
+};
+
+/* 多核：只有做法不同的情境才另外寫；其餘步驟和單核相同，亮在不同的核心。 */
+const SCEN_MULTI = {
+  short: [
+    { title: '輸出被短路', e: E(1, 1, 1, 'run', 'closed', 'short'), scope: { set: [1, 1], act: [1, 0.04] }, status: '輸出中',
+      act: [['meas', 'fast', 'm:out']],
+      what: '輸出端被短路。電壓掉到接近零，電流衝到頂。',
+      fw: '這一刻韌體還不知道。',
+      ifnot: '' },
+    { title: '協同核心看到，波形收到零', e: E(1, 1, 1, 'zero', 'closed', 'short'), scope: { set: [1, 0], act: [0.04, 0] }, status: '短路旗標已鎖住', fault: true,
+      act: [['prot', 'fast', 'm:out'], ['wave', null, 'c:dcac']],
+      what: '最快的那一層先動手，不等別顆晶片。',
+      fw: '協同核心鎖住旗標，主核心中斷把波形收到零。',
+      ifnot: '等通訊傳到另一顆 MCU 才關，就太晚了。' },
+    { title: '主核心通知保護 MCU', e: E(1, 1, 1, 'off', 'closed', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', ''], ['seq', null, 'c:dcac'], ['comm', null, '']],
+      what: 'DCAC 關掉。這時輸出已經沒有電流。',
+      fw: '主核心把狀態切到故障，再透過晶片間的通訊告訴保護 MCU。',
+      ifnot: '兩顆晶片對「現在是不是故障」的認知不同，會一顆關、一顆又打開。' },
+    { title: '保護 MCU 關前級、斷繼電器', e: E(1, 0, 0, 'off', 'open', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'front', ''], ['seq', 'pins', 'c:pfc c:dcdc c:relay']],
+      what: '這一台選擇「任何故障都把前級也關掉」。',
+      fw: '保護 MCU 動腳位，關 PFC、DCDC，斷開繼電器，再回報。',
+      ifnot: '',
+      src: '對照：單核那台短路時前級保持開著。兩種都有人用：全關比較單純，留著前級比較快恢復。' }
+  ],
+  clear: [
+    { title: '故障鎖住中', e: E(1, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', ''], ['prot', 'front', '']],
+      what: '短路已經排除，但前級也關了。兩顆晶片都記住故障。',
+      fw: '保護不會自己恢復。',
+      ifnot: '原因還在就自己重開，會反覆打在故障上。' },
+    { title: '按清除，兩邊都要清', e: E(1, 0, 0, 'off', 'open', 'none'), scope: FLAT0, status: '重跑開機順序',
+      act: [['comm', null, ''], ['prot', 'slow', ''], ['prot', 'front', '']],
+      what: '清除的命令進來。',
+      fw: '主核心清自己的旗標，也請保護 MCU 清它的。兩邊都清了才算數。',
+      ifnot: '只清一邊，另一邊還擋著，機器開不起來。' },
+    { title: '一級一級重開，回待機', e: E(1, 1, 1, 'ena', 'open', 'none'), scope: FLAT0, status: '待機',
+      act: [['seq', null, ''], ['seq', 'pins', 'c:pfc c:dcdc']],
+      what: '前級關過，所以要重跑一次開機順序，比單核那台久。',
+      fw: '主核心決定下一級，保護 MCU 動腳位並回報，確認了才往下。',
+      ifnot: '電容沒充飽就帶載。' }
+  ]
+};
+const SCEN_MULTI_NOTE = {
+  boot: '單核那台每一級等固定的時間；這一台每一級等保護 MCU 確認才往下。主核心決定，保護 MCU 動腳位並回報。'
+};
+
+const SCEN_BUCK = {
+  boot: [
+    { title: '上電：PWM 腳先設成關', e: B(0, 'off', 'empty', 'none'), scope: FLAT0, status: '開機中',
+      act: [['init', null, 'c:sw']],
+      what: 'MCU 剛上電。',
+      fw: '開機準備先把 PWM 腳設成關，再設定周邊和變數，最後才開中斷。',
+      ifnot: '腳位亂跳，開關可能誤導通。' },
+    { title: '等輸入電壓夠高', e: B(1, 'off', 'empty', 'none'), scope: FLAT0, status: '待機',
+      act: [['seq', null, 'm:in'], ['sched', null, '']],
+      what: '輸入電壓夠高了，可以開機。',
+      fw: '1 ms 工作看輸入電壓，夠高才進待機。',
+      ifnot: '輸入還不夠就硬開，輸出拉不起來。' }
+  ],
+  on: [
+    { title: '緩啟動：目標沿著斜線往上', e: B(1, 'run', 'charged', 'light'), scope: { set: [0, 1], act: [0, 0.97] }, status: '緩啟動',
+      act: [['wave', null, ''], ['meas', null, 'm:out'], ['ctrl', null, 'c:sw']],
+      what: '目標電壓不是一下跳到設定值，而是每毫秒往上加一點。',
+      fw: '這裡的「產生波形」只是一條斜線。ADC 中斷每次量輸出、修正、改 PWM duty，跟著斜線走。',
+      ifnot: '一下全開，輸出電容的充電電流很大，可能直接觸發過流。' },
+    { title: '到達設定值', e: B(1, 'run', 'charged', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['meas', null, 'm:out'], ['ctrl', null, 'c:sw']],
+      what: '輸出到了設定值，之後目標就是固定的直流。',
+      fw: '量測和修正繼續每次中斷都做。',
+      ifnot: '帶載電壓掉。' }
+  ],
+  run: [
+    { title: '每次 ADC 中斷：量、比、改 duty', e: B(1, 'run', 'charged', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['meas', null, 'm:out'], ['ctrl', null, 'c:sw']],
+      what: 'ADC 中斷大約 100 kHz。',
+      fw: '量測拿到輸出電壓。修正輸出比較目標和實際，算完直接改 PWM duty。',
+      ifnot: '負載一變，輸出電壓就跟著跑。' },
+    { title: '每 1 ms：順序和慢保護', e: B(1, 'run', 'charged', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['seq', null, ''], ['prot', 'slow', 'm:in'], ['sched', null, '']],
+      what: '每毫秒一次。',
+      fw: '看輸入電壓、看有沒有慢的異常，決定要不要換狀態。',
+      ifnot: '慢慢變壞的狀況沒有人發現。' },
+    { title: '主迴圈：通訊、溫度、校正', e: B(1, 'run', 'charged', 'light'), scope: FLAT1, status: '輸出中・守電壓（CV）',
+      act: [['comm', null, ''], ['therm', null, ''], ['cal', null, '']],
+      what: '剩下的時間都給主迴圈。',
+      fw: '收設定、回讀值、讀溫度。',
+      ifnot: '使用者無法控制，也看不到；過熱沒人管。' }
+  ],
+  load: [
+    { title: '負載變重，電壓瞬間掉', e: B(1, 'run', 'charged', 'heavy'), scope: { set: [1, 1], act: [1, 0.88] }, status: '輸出中・守電壓（CV）',
+      act: [['meas', null, 'm:out']],
+      what: '負載突然變重，輸出電容先被抽掉一些電，電壓往下掉。',
+      fw: '量測下一次中斷就讀到了。',
+      ifnot: '' },
+    { title: '修正把 duty 加大，拉回來', e: B(1, 'run', 'charged', 'heavy'), scope: { set: [1, 1], act: [0.88, 1] }, status: '輸出中・守電壓（CV）',
+      act: [['meas', null, 'm:out'], ['ctrl', null, 'c:sw']],
+      what: '電壓回到設定值。',
+      fw: '修正輸出看到實際比目標低，把 PWM duty 加大。',
+      ifnot: '帶載電壓掉。' },
+    { title: '超過限流：改守電流', e: B(1, 'run', 'charged', 'heavy'), scope: { set: [1, 1], act: [1, 0.6] }, status: '輸出中・守電流（CC）',
+      act: [['meas', null, 'm:out'], ['ctrl', null, 'c:sw']],
+      what: '負載再重下去，電流超過限流值。',
+      fw: '修正輸出改成守電流：把 duty 往回收，電壓下降，電流停在限流值。',
+      ifnot: '過載時沒有節制。' }
+  ],
+  short: [
+    { title: '短路，電流衝高', e: B(1, 'run', 'charged', 'short'), scope: { set: [1, 1], act: [1, 0.05] }, status: '輸出中',
+      act: [['meas', null, 'm:out']],
+      what: '輸出被短路，電流很快衝高。',
+      fw: '韌體要等下一次中斷才看得到。',
+      ifnot: '' },
+    { title: '比較器直接關 PWM', e: B(1, 'trip', 'falling', 'short'), scope: { set: [1, 1], act: [0.05, 0] }, status: '硬體跳脫', fault: true,
+      act: [['prot', 'fast', 'm:lc c:sw']],
+      what: '比較器是比兩個電壓誰大的類比電路。它看到電流超過門檻，直接把 PWM 關掉，不經過韌體。',
+      fw: '這一步韌體沒有出手。韌體的工作在開機時就做完了：把門檻和「跳脫就關 PWM」設好。',
+      ifnot: '只靠韌體，要等下一次中斷才反應，而且程式當掉時沒有人關。' },
+    { title: '韌體事後收拾', e: B(1, 'trip', 'empty', 'short'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', ''], ['seq', null, 'c:sw']],
+      what: '1 ms 工作看到跳脫旗標。',
+      fw: '記住故障，把狀態切到故障，保持關閉，等人清除。',
+      ifnot: '跳脫一解除就自己重開，反覆打在短路上。' }
+  ],
+  off: [
+    { title: '停 PWM', e: B(1, 'off', 'falling', 'light'), scope: { set: [1, 0], act: [1, 0.5] }, status: '關閉中',
+      act: [['comm', null, ''], ['seq', null, 'c:sw']],
+      what: 'OFF 的命令進來，PWM 停掉。',
+      fw: '對外溝通收到命令，開關機順序停 PWM。',
+      ifnot: '使用者關不掉輸出。' },
+    { title: '輸出電容放完電', e: B(1, 'off', 'empty', 'none'), scope: { set: [0, 0], act: [0.5, 0] }, status: '待機',
+      act: [['seq', null, '']],
+      what: '輸出電容裡的電被負載用完，電壓回到零。',
+      fw: '開關機順序回到待機。',
+      ifnot: '' }
+  ],
+  clear: [
+    { title: '故障鎖住中', e: B(1, 'trip', 'empty', 'none'), scope: FLAT0, status: '故障（鎖住）', fault: true,
+      act: [['prot', 'slow', '']],
+      what: '短路排除了，但故障還鎖著，PWM 保持關閉。',
+      fw: '保護記住故障，不會自己恢復。',
+      ifnot: '原因還在就自己重開。' },
+    { title: '按清除，回待機', e: B(1, 'off', 'empty', 'none'), scope: FLAT0, status: '待機',
+      act: [['comm', null, ''], ['prot', 'slow', ''], ['seq', null, '']],
+      what: '清除的命令進來，回到待機。要輸出得再按 ON，重新緩啟動。',
+      fw: '清掉故障旗標，解除硬體跳脫的鎖定。',
+      ifnot: '機器永遠停在故障。' }
+  ]
+};
+
+function getSteps(archId, scenId) {
+  if (archId === 'buck') return SCEN_BUCK[scenId];
+  if (archId === 'multi' && SCEN_MULTI[scenId]) return SCEN_MULTI[scenId];
+  return SCEN_SOLO[scenId];
+}
+function isBorrowed(archId, scenId) { return archId === 'multi' && !SCEN_MULTI[scenId]; }
+
+/* 時間段：每種架構有哪些節奏。kind: fast 最快的一拍；loop 主迴圈一圈；timed 定時（要等主迴圈輪到）；
+   timed0 定時（只有被餓死才受影響）；bg 剩下的時間；other 另一顆晶片，不受影響。 */
+const TIME_ROWS = {
+  solo: [
+    { label: 'CPU 中斷 ＋ 協同核心', sub: '算波形、讀 ADC、最快的保護。每次只做一點點。', p: 1 / 96000, kind: 'fast' },
+    { label: '主迴圈轉一圈', sub: '掃保護、看輸出旗標、看外部輸入。', p: 1e-3, kind: 'loop' },
+    { label: '每 5 ms', sub: '機器狀態機、事件。', p: 5e-3, kind: 'timed' },
+    { label: '約每個輸出週期', sub: '算有效值、算補償。60 Hz 時 16.7 ms。', p: 1 / 60, kind: 'timed' },
+    { label: '每 1 秒', sub: '溫度、風扇。', p: 1, kind: 'timed' }
+  ],
+  multi: [
+    { label: '主核心中斷 ＋ 協同核心', sub: '算波形、讀 ADC、看短路。80 kHz。', p: 12.5e-6, kind: 'fast' },
+    { label: '主核心其餘的工作', sub: '用中斷剩下的時間做。', p: 0, kind: 'bg' },
+    { label: '保護 MCU 的 2 ms 工作', sub: '另一顆晶片，不受主核心中斷影響。', p: 2e-3, kind: 'other' },
+    { label: '保護 MCU 的 20 ms 工作', sub: '另一顆晶片，不受主核心中斷影響。', p: 20e-3, kind: 'other' }
+  ],
+  buck: [
+    { label: 'ADC 中斷', sub: '量測、修正、改 PWM duty。約 100 kHz。', p: 10e-6, kind: 'fast' },
+    { label: '1 ms 工作', sub: '開關機順序、慢保護、緩啟動斜線。', p: 1e-3, kind: 'timed0' },
+    { label: '主迴圈', sub: '通訊、溫度、校正。用剩下的時間做。', p: 0, kind: 'bg' }
+  ]
+};
+
+/* 練習 */
+const EX_BINS = [
+  { id: 'hw', name: '硬體自己做', sub: '比較器等電路，不經過韌體' },
+  { id: 'fast', name: '快中斷', sub: '每拍都跑，微秒級' },
+  { id: 'timed', name: '定時的慢工作', sub: '毫秒級' },
+  { id: 'main', name: '主迴圈', sub: '有空才做' }
+];
+const EX_JOBS = [
+  { id: 'prot', name: '最快的保護（短路、過流）', late: '短路時電流幾微秒就衝高。等到這裡才處理，元件已經壞了。' },
+  { id: 'meas', name: '量測（讀 ADC）', late: '量得慢，修正用的就是舊資料。' },
+  { id: 'ctrl', name: '修正輸出', late: '修得比電路的變化慢，輸出會晃或掉。' },
+  { id: 'wave', name: '產生目標（波形或斜線）', late: '目標更新太慢，輸出會變成一階一階的。' },
+  { id: 'seq', name: '開關機順序', late: '' },
+  { id: 'comm', name: '對外溝通', late: '' },
+  { id: 'cal', name: '校正與記憶', late: '' },
+  { id: 'therm', name: '溫度與風扇', late: '' }
+];
+const EX_CASES = [
+  { id: 'usb', name: 'USB 充電器', small: '一顆 MCU',
+    desc: '假設用一顆小 MCU 做數位控制。輸出 5 到 20 V 的直流，手機會透過通訊要求換電壓。',
+    ans: {
+      prot: { best: 'hw', why: '比較器直接關 PWM，不必等韌體，韌體當掉也關得掉。', alt: { fast: '可以，但要確定最壞情況下，一拍的時間內元件撐得住。而且韌體當掉時就沒有人關。' } },
+      meas: { best: 'fast', why: '修正要用最新的值，在 ADC 中斷裡直接拿。' },
+      ctrl: { best: 'fast', why: '降壓電源的電感電容反應很快，要跟著開關的節奏修。' },
+      wave: { best: 'timed', why: '直流輸出，目標只是一條斜線（緩啟動、換電壓）。每毫秒動一點就夠。', alt: { fast: '也行，斜線更平滑，但會佔快中斷的時間。' } },
+      seq: { best: 'timed', why: '等的時間是毫秒級，定時去看就好。', alt: { main: '也行，只要主迴圈不會被卡很久。' } },
+      comm: { best: 'main', why: '手機多等幾毫秒沒有感覺。', alt: { timed: '可以。協定有回應時限時常這樣做。' } },
+      cal: { best: 'main', why: '很少做，而且寫入很慢，不能擋到快的工作。' },
+      therm: { best: 'main', why: '溫度變得慢，幾百毫秒看一次也夠。', alt: { timed: '可以，只是不需要這麼準時。' } }
+    } },
+  { id: 'solar', name: '太陽能逆變器', small: '雙核',
+    desc: '一顆核心專心跑控制，另一顆管通訊和顯示。輸出要跟著電網的相位。這裡先只排快慢；排完再想哪些可以整份搬到第二顆核心。',
+    ans: {
+      prot: { best: 'hw', why: '功率橋的過流用硬體跳脫最保險。兩顆核心都當掉也關得掉。', alt: { fast: '可以當第二層。但不能只有這一層：韌體當掉時沒有人關。' } },
+      meas: { best: 'fast', why: '每拍都要讀。有效值、功率這種要算很多的，另外留給慢工作：快的收集，慢的計算。', alt: { timed: '只對一半。讀要放快中斷，算有效值才放這裡。' } },
+      ctrl: { best: 'fast', why: '電流要緊跟著電網的波形，每拍都要修。' },
+      wave: { best: 'fast', why: '目標是和電網同相的正弦，每拍都要算下一點。' },
+      seq: { best: 'timed', why: '等電網穩、等電容充飽，都是毫秒到秒。' },
+      comm: { best: 'main', why: '等幾毫秒沒有感覺。雙核時，這一份最適合整份搬到第二顆核心。', alt: { timed: '可以。和另一顆核心交換狀態常用定時的。' } },
+      cal: { best: 'main', why: '很少做，寫入很慢。' },
+      therm: { best: 'main', why: '溫度變得慢。', alt: { timed: '可以，只是不需要這麼準時。' } }
+    } },
+  { id: 'server', name: '伺服器電源', small: '前後級兩顆 MCU',
+    desc: '前級一顆 MCU 管 PFC，後級一顆 MCU 管隔離降壓。兩顆之間隔著隔離通訊，傳一次要一段時間。請排後級那一顆。',
+    ans: {
+      prot: { best: 'hw', why: '每一顆都要能自己關掉自己的功率級。隔離通訊慢，不能等另一顆來通知。', alt: { fast: '可以當第二層。最快的那一層還是要硬體。' } },
+      meas: { best: 'fast', why: '修正要用最新的值。' },
+      ctrl: { best: 'fast', why: '輸出是直流，但負載變化很快，要跟著開關的節奏修。' },
+      wave: { best: 'timed', why: '輸出是固定直流，目標只有緩啟動那一條斜線。', alt: { fast: '也行，但會佔快中斷的時間。' } },
+      seq: { best: 'timed', why: '前級穩了才能開後級，所以每一級要等另一顆確認再往下。主圖裡的多核例子就是這樣分工。', alt: { main: '也行，只要主迴圈不會被卡很久。' } },
+      comm: { best: 'main', why: '對外回報放主迴圈就夠。', alt: { timed: '可以。兩顆 MCU 之間的狀態交換，常放定時工作。' } },
+      cal: { best: 'main', why: '很少做，寫入很慢。' },
+      therm: { best: 'main', why: '溫度變得慢。', alt: { timed: '可以，只是不需要這麼準時。' } }
+    } }
+];
+
+/* =========================================================
+   狀態
+   ========================================================= */
+const state = {
+  arch: 'solo',
+  scen: 'run',
+  step: 0,
+  playing: false,
+  job: 'init',
+  exCase: 0,
+  exPlaced: [{}, {}, {}],
+  exSel: null
+};
+const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const STEP_MS = 7000;
+let playTimer = null;
+let moveTimer = null;
+
+const $ = function (id) { return document.getElementById(id); };
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs) {
+  const n = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  return n;
+}
+
+/* =========================================================
+   第 1 段：機器
+   ========================================================= */
+const mach = $('mach');
+const wires = $('wires');
+const nodeEls = {};    // id -> div
+const frameEls = {};   // id -> div
+const labelEls = {};   // id -> div（框的名字，蓋在線上面）
+const pieceEls = {};   // key -> button
+let scopeEl = null;
+let geo = { nodes: {}, pieces: {}, segs: [] };
+
+function pieceKey(p) { return p.main ? p.job : p.job + ':' + p.part; }
+function findPiece(arch, job, part) {
+  const list = arch.pieces.filter(function (p) { return p.job === job; });
+  if (!list.length) return null;
+  let hit = null;
+  if (part) hit = list.find(function (p) { return p.part === part; });
+  return hit || list.find(function (p) { return p.main; }) || list[0];
+}
+
+/* 換架構時重建節點和框；方塊留著，讓它們滑到新位置。 */
+function buildMachine() {
+  const arch = ARCH[state.arch];
+  Object.keys(nodeEls).forEach(function (k) { nodeEls[k].remove(); delete nodeEls[k]; });
+  Object.keys(frameEls).forEach(function (k) { frameEls[k].remove(); delete frameEls[k]; labelEls[k].remove(); delete labelEls[k]; });
+  arch.nodes.forEach(function (n) {
+    const d = el('div', 'node');
+    d.appendChild(el('span', 'nn', n.name));
+    if (n.code) d.appendChild(el('span', 'nc', n.code));
+    d.appendChild(el('span', 'ns', ''));
+    mach.appendChild(d);
+    nodeEls[n.id] = d;
+  });
+  arch.frames.forEach(function (f) {
+    const d = el('div', 'frame');
+    const lab = el('div', 'flabel');
+    lab.appendChild(el('b', null, f.name));
+    lab.appendChild(el('span', null, f.rate));
+    mach.appendChild(d);
+    mach.appendChild(lab);
+    frameEls[f.id] = d;
+    labelEls[f.id] = lab;
+  });
+  if (!scopeEl) {
+    scopeEl = el('div', 'scope');
+    scopeEl.innerHTML = '<div class="status" id="scStatus"></div><div class="key" id="scKey">虛線設定・實線實際</div>' +
+      '<svg id="scSvg" viewBox="0 0 200 60" preserveAspectRatio="none" role="img" aria-label="輸出波形的小示波器">' +
+      '<line class="s-grid" x1="0" y1="30" x2="200" y2="30"/><path class="s-set" id="scSet"/><path class="s-act" id="scAct"/></svg>' +
+      '<div class="key" id="scNone" hidden></div>';
+    mach.appendChild(scopeEl);
+  }
+  const used = {};
+  arch.pieces.forEach(function (p) {
+    const key = pieceKey(p);
+    used[key] = true;
+    let b = pieceEls[key];
+    if (!b) {
+      b = el('button', 'piece gone');
+      b.type = 'button';
+      b.appendChild(el('span', 'pn', JOB_NAME[p.job]));
+      b.appendChild(el('span', 'pw', ''));
+      b.addEventListener('click', function () { if (b.dataset.job !== 'par') openJob(b.dataset.job, true); });
+      mach.appendChild(b);
+      pieceEls[key] = b;
+    }
+    b.dataset.job = p.job;
+    b.querySelector('.pw').textContent = p.when;
+    b.classList.toggle('sub', !p.main);
+    b.classList.toggle('ext', !!p.ext);
+    b.disabled = !!p.ext;
+    b.title = p.ext ? '延伸工作，沒有卡片' : '看「' + JOB_NAME[p.job] + '」的卡';
+    b.classList.remove('gone');
+  });
+  Object.keys(pieceEls).forEach(function (k) { if (!used[k]) pieceEls[k].classList.add('gone'); });
+}
+
+function place(node, x, y, w, h) {
+  node.style.transform = 'translate(' + Math.round(x) + 'px,' + Math.round(y) + 'px)';
+  if (w != null) node.style.width = Math.round(w) + 'px';
+  if (h != null) node.style.height = Math.round(h) + 'px';
+}
+
+function layoutMachine() {
+  const arch = ARCH[state.arch];
+  const W = mach.clientWidth;
+  if (!W) return;
+  const P = W < 420 ? 8 : 10;
+  const NODE_H = 64, ROW_H = 106, BH = 48, G = 6, FP = 7, FGAP = 8;
+  const beside = W >= 640;
+  const scopeW = beside ? 190 : W - 2 * P;
+  const rowW = beside ? W - 2 * P - scopeW - 12 : W - 2 * P;
+  const n = arch.nodes.length;
+  let perRow = n;
+  if (rowW / n < 80) perRow = Math.ceil(n / 2);
+  const nRows = Math.ceil(n / perRow);
+  const slot = rowW / perRow;
+  const nodeW = Math.min(slot - 8, 124);
+  const top = P;
+  geo = { nodes: {}, pieces: {}, segs: [] };
+
+  arch.nodes.forEach(function (nd, i) {
+    const r = Math.floor(i / perRow);
+    let c = i % perRow;
+    if (r % 2 === 1) c = perRow - 1 - c;       // 第二排反著走，像蛇一樣接回來
+    const x = P + c * slot + (slot - nodeW) / 2;
+    const y = top + r * ROW_H;
+    place(nodeEls[nd.id], x, y, nodeW, NODE_H);
+    geo.nodes[nd.id] = { x: x, y: y, w: nodeW, cx: x + nodeW / 2, railY: y + NODE_H + 9, row: r };
+  });
+  for (let i = 0; i < n - 1; i++) {
+    const a = geo.nodes[arch.nodes[i].id], b = geo.nodes[arch.nodes[i + 1].id];
+    if (a.row === b.row) {
+      geo.segs.push({ d: 'M' + a.cx + ' ' + a.railY + ' L' + b.cx + ' ' + b.railY, ax: (a.cx + b.cx) / 2, ay: a.railY, dir: b.cx > a.cx ? 0 : 180 });
+    } else {
+      const xr = Math.min(a.x + a.w + 5, W - 4);
+      geo.segs.push({ d: 'M' + a.cx + ' ' + a.railY + ' L' + xr + ' ' + a.railY + ' L' + xr + ' ' + b.railY + ' L' + b.cx + ' ' + b.railY, ax: xr, ay: (a.railY + b.railY) / 2, dir: 90 });
+    }
+  }
+  let y = top + nRows * ROW_H;
+  if (beside) {
+    place(scopeEl, W - P - scopeW, top, scopeW, ROW_H - 8);
+  } else {
+    place(scopeEl, P, y, scopeW, 98);
+    y += 98 + 8;
+  }
+
+  y += 20;                 // 這一條空帶給量測、命令的線橫著走
+  geo.laneY = y - 6;
+  const wide = W >= 600;
+  const minBW = wide ? 116 : 86;
+  const rows = wide ? arch.rows : arch.frames.map(function (f) { return [[f.id, 1]]; });
+  rows.forEach(function (row) {
+    const avail = W - 2 * P - FGAP * (row.length - 1);
+    let x = P, rowH = 0;
+    const tmp = row.map(function (cell) {
+      const fw = avail * cell[1];
+      const list = arch.pieces.filter(function (p) { return p.frame === cell[0]; });
+      const two = fw < 400;
+      const labelH = two ? 46 : 28;
+      const inner = fw - 2 * FP;
+      const cols = Math.max(1, Math.floor((inner + G) / (minBW + G)));
+      const bw = Math.min((inner - (cols - 1) * G) / cols, 180);
+      const nr = Math.max(1, Math.ceil(list.length / cols));
+      const h = labelH + nr * BH + (nr - 1) * G + FP;
+      const o = { id: cell[0], x: x, fw: fw, two: two, labelH: labelH, cols: cols, bw: bw, list: list };
+      rowH = Math.max(rowH, h);
+      x += fw + FGAP;
+      return o;
+    });
+    tmp.forEach(function (f) {
+      const fe = frameEls[f.id];
+      place(fe, f.x, y, f.fw, rowH);
+      const le = labelEls[f.id];
+      le.classList.toggle('two', f.two);
+      le.style.maxWidth = Math.round(f.fw - 8) + 'px';
+      place(le, f.x + 4, y + 4, null, null);
+      f.list.forEach(function (p, i) {
+        const c = i % f.cols, r = Math.floor(i / f.cols);
+        const px = f.x + FP + c * (f.bw + G), py = y + f.labelH + r * (BH + G);
+        const key = pieceKey(p);
+        place(pieceEls[key], px, py, f.bw, null);
+        geo.pieces[key] = { x: px, y: py, w: f.bw };
+      });
+    });
+    y += rowH + FGAP;
+  });
+  const H = y - FGAP + P;
+  mach.style.height = H + 'px';
+  wires.setAttribute('width', W);
+  wires.setAttribute('height', H);
+  wires.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+}
+
+function currentStep() {
+  const steps = getSteps(state.arch, state.scen);
+  if (state.step >= steps.length) state.step = steps.length - 1;
+  return steps[state.step];
+}
+
+/* 畫一步：節點、線、示波器、亮起的方塊、文字，全部讀同一筆 step。 */
+function renderStep() {
+  const arch = ARCH[state.arch];
+  const steps = getSteps(state.arch, state.scen);
+  const step = currentStep();
+
+  // 節點
+  arch.nodes.forEach(function (nd) {
+    const st = NODE_STATE[nd.id][step.e[nd.id]];
+    const d = nodeEls[nd.id];
+    d.className = 'node' + (st[1] ? ' ' + st[1] : '');
+    d.querySelector('.ns').textContent = st[0];
+  });
+
+  // 能量線
+  while (wires.firstChild) wires.removeChild(wires.firstChild);
+  const live = arch.family === 'ac' ? segLiveAC(step.e) : segLiveBuck(step.e);
+  const heavy = step.e.out === 'heavy', shorted = step.e.out === 'short';
+  geo.segs.forEach(function (s, i) {
+    wires.appendChild(svg('path', { d: s.d, 'class': 'rail' }));
+    if (live[i]) {
+      const lastSeg = i === geo.segs.length - 1;
+      wires.appendChild(svg('path', { d: s.d, 'class': 'rail-live' + (heavy ? ' heavy' : '') + (shorted && lastSeg ? ' fault' : '') }));
+    }
+    wires.appendChild(svg('path', { d: 'M-4 -5 L4 0 L-4 5 Z', 'class': 'rail-arrow', transform: 'translate(' + s.ax + ' ' + s.ay + ') rotate(' + s.dir + ')' }));
+  });
+
+  // 方塊和量測、命令線
+  Object.keys(pieceEls).forEach(function (k) { pieceEls[k].classList.remove('active'); });
+  mach.querySelectorAll('.tag').forEach(function (t) { t.remove(); });
+  const tagDone = {};
+  let wireCount = 0;
+  step.act.forEach(function (a) {
+    const p = findPiece(arch, a[0], a[1]);
+    if (!p) return;
+    const key = pieceKey(p);
+    pieceEls[key].classList.add('active');
+    const pg = geo.pieces[key];
+    if (!pg || !a[2]) return;
+    a[2].split(' ').forEach(function (lk) {
+      const kind = lk.charAt(0), nid = lk.slice(2);
+      const ng = geo.nodes[nid];
+      if (!ng) return;
+      const off = Math.min(20, ng.w / 4);
+      const tx = ng.cx + (kind === 'm' ? -off : off);
+      const ty = ng.railY + 5;
+      if (!tagDone[lk]) {
+        const t = el('div', 'tag ' + kind, kind === 'm' ? '量測' : '命令');
+        place(t, tx - 18, ty, null, null);
+        mach.appendChild(t);
+        tagDone[lk] = true;
+      }
+      const x1 = tx, y1 = ty + 20, x2 = pg.x + pg.w / 2 + (kind === 'm' ? -8 : 8), y2 = pg.y;
+      const yEnd = kind === 'm' ? y2 - 7 : y2;
+      const yStart = kind === 'c' ? y1 + 7 : y1;
+      const lane = geo.laneY - (wireCount % 3) * 5;   // 線先在空帶裡橫著走，再直直往下進方塊
+      wireCount++;
+      const r = Math.min(6, Math.abs(x2 - x1) / 2);
+      const sgn = x2 > x1 ? 1 : -1;
+      const d = 'M' + x1 + ' ' + yStart + ' L' + x1 + ' ' + (lane - r) +
+        ' Q' + x1 + ' ' + lane + ' ' + (x1 + sgn * r) + ' ' + lane +
+        ' L' + (x2 - sgn * r) + ' ' + lane +
+        ' Q' + x2 + ' ' + lane + ' ' + x2 + ' ' + (lane + r) + ' L' + x2 + ' ' + yEnd;
+      wires.appendChild(svg('path', { d: d, 'class': 'wire ' + kind }));
+      if (kind === 'm') {
+        wires.appendChild(svg('path', { d: 'M' + (x2 - 5) + ' ' + (y2 - 8) + ' L' + (x2 + 5) + ' ' + (y2 - 8) + ' L' + x2 + ' ' + (y2 - 1) + ' Z', 'class': 'arrow-m' }));
+      } else {
+        wires.appendChild(svg('path', { d: 'M' + (x1 - 5) + ' ' + (y1 + 8) + ' L' + (x1 + 5) + ' ' + (y1 + 8) + ' L' + x1 + ' ' + (y1 + 1) + ' Z', 'class': 'arrow-c' }));
+      }
+    });
+  });
+
+  // 示波器
+  const stt = $('scStatus');
+  stt.textContent = step.status;
+  stt.classList.toggle('fault', !!step.fault);
+  const none = $('scNone'), scSvg = $('scSvg');
+  $('scKey').hidden = !step.scope;
+  if (step.scope) { none.hidden = true; scSvg.style.display = ''; }
+  else { none.hidden = false; none.textContent = '這一步不畫波形'; scSvg.style.display = 'none'; }
+  drawScope(scopePhase);
+
+  // 文字
+  const sc = SCEN_LIST.find(function (s) { return s.id === state.scen; });
+  const card = $('stepCard');
+  card.innerHTML = '';
+  card.appendChild(el('p', 'stepno', sc.name + '・第 ' + (state.step + 1) + ' 步，共 ' + steps.length + ' 步'));
+  card.appendChild(el('h3', null, step.title));
+  const dl = el('dl');
+  [['現在發生什麼', step.what], ['韌體做了什麼', step.fw], ['不做會怎樣', step.ifnot]].forEach(function (r) {
+    if (!r[1]) return;
+    const w = el('div');
+    w.appendChild(el('dt', null, r[0]));
+    w.appendChild(el('dd', null, r[1]));
+    dl.appendChild(w);
+  });
+  card.appendChild(dl);
+  if (state.arch === 'multi') {
+    if (step.multi) card.appendChild(el('p', 'note-diff', '這一台不同：' + step.multi));
+    if (SCEN_MULTI_NOTE[state.scen]) card.appendChild(el('p', 'note-diff', SCEN_MULTI_NOTE[state.scen]));
+    if (isBorrowed('multi', state.scen)) {
+      card.appendChild(el('p', 'note-src', '步驟和單核那台一樣，只是同一份工作亮在別的核心。文字裡的「主迴圈」，在這裡是主核心其餘的工作。'));
+    }
+  }
+  if (step.src) card.appendChild(el('p', 'note-src', step.src));
+
+  // 播放列
+  $('pTitle').textContent = sc.name + '：' + step.title;
+  $('pWhat').textContent = step.fw;
+  $('pCount').textContent = (state.step + 1) + ' / ' + steps.length;
+  $('btnPrev').disabled = state.step === 0;
+  $('btnNext').disabled = state.step === steps.length - 1;
+  $('btnPlay').textContent = state.playing ? '⏸ 暫停' : (state.step === steps.length - 1 ? '↺ 重播' : '▶ 播放');
+  const dots = $('dots');
+  dots.innerHTML = '';
+  steps.forEach(function (_, i) {
+    dots.appendChild(el('i', i < state.step ? 'done' : (i === state.step ? 'now' : '')));
+  });
+}
+
+/* 示波器：振幅從畫面左到右由 a0 變到 a1。交流畫正弦，直流畫一條線。 */
+let scopePhase = 0;
+function drawScope(phase) {
+  const step = currentStep();
+  if (!step.scope) return;
+  const dc = ARCH[state.arch].family === 'buck';
+  function path(env) {
+    let d = '';
+    for (let x = 0; x <= 200; x += 2) {
+      const t = x / 200;
+      const a = env[0] + (env[1] - env[0]) * t;
+      const yv = dc ? 54 - a * 44 : 30 - a * 24 * Math.sin(t * Math.PI * 5 - phase);
+      d += (x === 0 ? 'M' : 'L') + x + ' ' + yv.toFixed(1);
+    }
+    return d;
+  }
+  $('scSet').setAttribute('d', path(step.scope.set));
+  $('scAct').setAttribute('d', path(step.scope.act));
+}
+let lastT = 0;
+function tick(t) {
+  if (!reduceMotion.matches && !document.hidden) {
+    const dt = lastT ? Math.min(t - lastT, 100) : 16;
+    scopePhase += dt * 0.004;
+    drawScope(scopePhase);
+  }
+  lastT = t;
+  requestAnimationFrame(tick);
+}
+
+/* 播放控制 */
+function stopPlay() { state.playing = false; clearTimeout(playTimer); playTimer = null; }
+function schedule() {
+  clearTimeout(playTimer);
+  if (!state.playing) return;
+  playTimer = setTimeout(function () {
+    const steps = getSteps(state.arch, state.scen);
+    if (state.step < steps.length - 1) { state.step++; renderStep(); schedule(); }
+    else { stopPlay(); renderStep(); }
+  }, STEP_MS);
+}
+function setStep(i) {
+  const steps = getSteps(state.arch, state.scen);
+  state.step = Math.max(0, Math.min(steps.length - 1, i));
+  renderStep();
+  schedule();
+}
+function setScen(id, autoplay) {
+  state.scen = id;
+  state.step = 0;
+  state.playing = !!autoplay && !reduceMotion.matches;
+  renderScenButtons();
+  renderStep();
+  schedule();
+}
+function setArch(id) {
+  if (id === state.arch) return;
+  state.arch = id;
+  stopPlay();
+  const steps = getSteps(state.arch, state.scen);
+  if (state.step >= steps.length) state.step = 0;
+  renderArchButtons();
+  mach.classList.add('moving');
+  clearTimeout(moveTimer);
+  moveTimer = setTimeout(function () { mach.classList.remove('moving'); }, 900);
+  buildMachine();
+  layoutMachine();
+  renderStep();
+  renderTime();
+  renderBudget();
+}
+function renderArchButtons() {
+  const box = $('archSeg');
+  box.innerHTML = '';
+  ARCH_ORDER.forEach(function (id) {
+    const a = ARCH[id];
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(id === state.arch));
+    b.appendChild(document.createTextNode(a.label));
+    b.appendChild(el('small', null, a.small));
+    b.addEventListener('click', function () { setArch(id); });
+    box.appendChild(b);
+  });
+  $('archNote').textContent = ARCH[state.arch].note;
+  const cap = $('machCaption');
+  cap.innerHTML = '<b>怎麼看：</b>上排<span class="sw-energy">流動的點</span>表示那一段有電，不是韌體在跑。' +
+    '下面亮起的方塊，才是這一步正在做事的工作。<span class="sw-measure">量測</span>的線從硬體往下，<span class="sw-command">命令</span>的線從工作往上。' +
+    '虛線框是同一份工作拆出去的另一半。點方塊可以看那份工作的卡。<br>';
+  cap.appendChild(document.createTextNode(ARCH[state.arch].caption));
+}
+function renderScenButtons() {
+  const box = $('scenGrid');
+  box.innerHTML = '';
+  SCEN_LIST.forEach(function (s) {
+    const b = el('button', 'chipbtn', s.name);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(s.id === state.scen));
+    b.addEventListener('click', function () { setScen(s.id, true); });
+    box.appendChild(b);
+  });
+}
+$('btnPrev').addEventListener('click', function () { stopPlay(); setStep(state.step - 1); });
+$('btnNext').addEventListener('click', function () { stopPlay(); setStep(state.step + 1); });
+$('btnPlay').addEventListener('click', function () {
+  const steps = getSteps(state.arch, state.scen);
+  if (state.playing) { stopPlay(); renderStep(); return; }
+  if (state.step === steps.length - 1) state.step = 0;
+  state.playing = true;
+  renderStep();
+  schedule();
+});
+$('player').addEventListener('keydown', function (ev) {
+  if (ev.key === 'ArrowLeft') { stopPlay(); setStep(state.step - 1); ev.preventDefault(); }
+  if (ev.key === 'ArrowRight') { stopPlay(); setStep(state.step + 1); ev.preventDefault(); }
+});
+
+/* =========================================================
+   第 2 段：時間
+   ========================================================= */
+function fmtT(s) {
+  function trim(v) { return String(parseFloat(v.toPrecision(3))); }
+  if (s < 1e-3) return trim(s * 1e6) + ' µs';
+  if (s < 1) return trim(s * 1e3) + ' ms';
+  return trim(s) + ' 秒';
+}
+function fmtN(v) {
+  if (v >= 100) return Math.round(v).toLocaleString('zh-TW');
+  if (v >= 10) return v.toFixed(0);
+  return String(parseFloat(v.toFixed(1)));
+}
+function winSeconds() { return Number((1e-5 * Math.pow(10, 5 * Number($('winRange').value) / 1000)).toPrecision(2)); }
+function fastUse() { return Number($('fastRange').value) * 1e-6 / ARCH[state.arch].beat; }
+/* 示意：滑桿預設的 3 µs 當作「主迴圈約 1 ms 一圈」的基準，拉長就照剩餘時間的比例變慢 */
+const FAST_DEFAULT = 3e-6;
+function slowFactor() {
+  const u0 = FAST_DEFAULT / ARCH[state.arch].beat;
+  return (1 - u0) / Math.max(1e-9, 1 - fastUse());
+}
+
+function renderTime() {
+  const T = winSeconds();
+  const u = fastUse();
+  $('winVal').textContent = fmtT(T);
+  $('timeArch').textContent = ARCH[state.arch].label;
+  const box = $('timeRows');
+  box.innerHTML = '';
+  const rows = TIME_ROWS[state.arch];
+  const loopRow = rows.find(function (r) { return r.kind === 'loop'; });
+  const loopEff = loopRow ? loopRow.p * slowFactor() : 0;
+  rows.forEach(function (r) {
+    const row = el('div', 'trow');
+    const tl = el('div', 'tl');
+    tl.appendChild(el('b', null, r.label + (r.p ? '（' + fmtT(r.p) + '）' : '')));
+    tl.appendChild(el('span', null, r.sub));
+    row.appendChild(tl);
+    const right = el('div');
+    const strip = el('div', 'strip');
+    const cnt = el('div', 'tcount num');
+    const starved = u >= 1 && r.kind !== 'fast' && r.kind !== 'other';
+    if (starved) {
+      strip.classList.add('starved');
+      cnt.classList.add('bad');
+      cnt.textContent = '輪不到：最快的中斷把時間用光了。';
+    } else if (r.kind === 'bg') {
+      strip.classList.add('bg');
+      const f = el('div', 'fillbg');
+      f.style.width = Math.round((1 - u) * 100) + '%';
+      strip.appendChild(f);
+      cnt.textContent = '可以用的時間：大約 ' + Math.round((1 - u) * 100) + '%（示意）';
+    } else {
+      let p = r.p;
+      if (r.kind === 'loop') p = loopEff;
+      if (r.kind === 'timed' && loopEff > p) p = loopEff;
+      const nTimes = T / p;
+      if (nTimes > 110) {
+        strip.classList.add('dense');
+        cnt.textContent = '這一格裡做了 ' + fmtN(nTimes) + ' 次，太密了，畫成一片。';
+      } else {
+        for (let k = 0; k * p <= T * 1.0001; k++) {
+          const i = el('i');
+          i.style.left = (k * p / T * 100) + '%';
+          strip.appendChild(i);
+        }
+        cnt.textContent = nTimes >= 1 ? '這一格裡做了 ' + fmtN(nTimes) + ' 次。' : '這一格太短，還輪不到下一次（' + fmtT(p) + ' 才一次）。';
+        if (p > r.p * 1.02) { cnt.textContent += '被拖慢了：原本 ' + fmtT(r.p) + '，現在約 ' + fmtT(p) + '（示意）。'; cnt.classList.add('bad'); }
+      }
+    }
+    right.appendChild(strip);
+    right.appendChild(cnt);
+    row.appendChild(right);
+    box.appendChild(row);
+  });
+}
+function renderBudget() {
+  const beat = ARCH[state.arch].beat;
+  const tf = Number($('fastRange').value);
+  const u = fastUse();
+  $('fastVal').textContent = tf + ' µs';
+  $('beatLabel').textContent = '一拍結束（' + fmtT(beat) + '）';
+  const b = $('budget');
+  b.innerHTML = '';
+  const used = el('div', 'used' + (u >= 1 ? ' over' : ''));
+  used.style.width = Math.min(100, u * 100) + '%';
+  b.appendChild(used);
+  const rd = $('budgetRead');
+  const pct = Math.round(u * 100);
+  if (u >= 1) {
+    rd.className = 'readout bad';
+    rd.textContent = '一拍 ' + fmtT(beat) + '，最快的工作要 ' + tf + ' µs，超過了。它自己都做不完，下一拍又來了；慢的工作完全輪不到。保護的掃描、通訊、風扇都停擺。';
+  } else {
+    rd.className = 'readout';
+    let t = '一拍 ' + fmtT(beat) + '，最快的工作用掉 ' + tf + ' µs，佔 ' + pct + '%。剩下 ' + (100 - pct) + '% 給慢的工作。';
+    if (state.arch === 'solo') t += '假設 3 µs 時主迴圈約 1 ms 轉一圈，現在大約要 ' + fmtT(1e-3 * slowFactor()) + '。定時的工作要等主迴圈轉到它才會做，主迴圈一慢，它們也跟著晚。';
+    if (state.arch === 'multi') t += '保護 MCU 是另一顆晶片，它的 2 ms、20 ms 工作不受影響。這是把工作分到另一顆的好處之一。';
+    if (state.arch === 'buck') t += '修正算得越複雜，這一段就越長，主迴圈的通訊就越慢。';
+    rd.textContent = t;
+  }
+  renderTime();
+}
+(function initTime() {
+  const box = $('winPresets');
+  [['10 µs', 0], ['1 ms', 400], ['20 ms', 660], ['1 秒', 1000]].forEach(function (p) {
+    const b = el('button', 'chipbtn', p[0]);
+    b.type = 'button';
+    b.addEventListener('click', function () { $('winRange').value = p[1]; renderTime(); });
+    box.appendChild(b);
+  });
+  $('winRange').addEventListener('input', renderTime);
+  $('fastRange').addEventListener('input', renderBudget);
+})();
+
+/* =========================================================
+   第 3 段：回授（示意模型）
+   ========================================================= */
+function simulate(loadA, gain, lim) {
+  const VSET = 100, RS = 2, N = 60, STEP_AT = 10;
+  let vcmd = VSET * (100 + RS) / 100;     // 輕載時已經補好
+  let mode = 'cv', okCount = 0;
+  const out = [];
+  for (let k = 0; k < N; k++) {
+    const amps = k < STEP_AT ? 1 : loadA;
+    const rl = amps > 0 ? VSET / amps : 1e9;
+    const v = vcmd * rl / (rl + RS);
+    const i = v / rl;
+    out.push({ v: v, i: i, mode: mode });
+    if (gain > 0) {
+      if (mode === 'cv' && i > 1.05 * lim) { mode = 'cc'; okCount = 0; }
+      if (mode === 'cc') {
+        if (VSET / rl <= lim) { okCount++; if (okCount >= 8) mode = 'cv'; } else okCount = 0;
+      }
+      if (mode === 'cv') vcmd += gain * (VSET - v);
+      else vcmd += Math.min(gain, 1) * (lim - i) * (rl + RS);
+      vcmd = Math.max(0, Math.min(190, vcmd));   // 命令有上下限（限幅）
+    }
+  }
+  return out;
+}
+function renderFeedback() {
+  const loadA = Number($('fbLoad').value), gain = Number($('fbGain').value), lim = Number($('fbLim').value);
+  $('fbLoadVal').textContent = '設定電壓下要 ' + loadA + ' A';
+  $('fbGainVal').textContent = gain === 0 ? '0（不修正）' : gain.toFixed(2);
+  $('fbLimVal').textContent = lim + ' A';
+  const data = simulate(loadA, gain, lim);
+  const box = $('fbPlot');
+  const W = Math.max(280, box.clientWidth), H = 300;
+  const L = 44, R = 10, N = data.length;
+  const vTop = 22, vBot = 150, bandY = 158, bandH = 22, iTop = 200, iBot = 270;
+  const X = function (k) { return L + (W - L - R) * k / (N - 1); };
+  const VY = function (v) { return vBot - (vBot - vTop) * Math.min(v, 180) / 180; };
+  const IMAX = 26;
+  const IY = function (a) { return iBot - (iBot - iTop) * Math.min(a, IMAX) / IMAX; };
+  const s = svg('svg', { width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': '上面是電壓，下面是電流，橫軸是第幾次計算' });
+  function line(cls, x1, y1, x2, y2) { s.appendChild(svg('line', { 'class': cls, x1: x1, y1: y1, x2: x2, y2: y2 })); }
+  function text(str, x, y, anchor, cls) { const t = svg('text', { x: x, y: y, 'text-anchor': anchor || 'start' }); if (cls) t.setAttribute('class', cls); t.textContent = str; s.appendChild(t); }
+  line('ax', L, vBot, W - R, vBot); line('ax', L, vTop, L, vBot);
+  line('ax', L, iBot, W - R, iBot); line('ax', L, iTop, L, iBot);
+  text('電壓', 4, vTop - 6); text('100 V', L - 4, VY(100) + 4, 'end'); text('0', L - 4, vBot + 4, 'end');
+  text('電流', 4, iTop - 6); text(lim + ' A', L - 4, IY(lim) + 4, 'end'); text('0', L - 4, iBot + 4, 'end');
+  text('第幾次計算 →', W - R, H - 6, 'end');
+  line('p-step', X(10), vTop, X(10), iBot); text('接上負載', X(10) + 4, vTop + 2);
+  line('p-set', L, VY(100), W - R, VY(100));
+  line('p-lim', L, IY(lim), W - R, IY(lim));
+  // 模式帶
+  let k0 = 0;
+  for (let k = 1; k <= N; k++) {
+    if (k === N || data[k].mode !== data[k0].mode) {
+      const xa = X(k0), xb = X(Math.min(k, N - 1));
+      s.appendChild(svg('rect', { 'class': data[k0].mode === 'cv' ? 'band-cv' : 'band-cc', x: xa, y: bandY, width: Math.max(1, xb - xa), height: bandH }));
+      if (xb - xa > 76) text(data[k0].mode === 'cv' ? '守電壓 CV' : '守電流 CC', xa + 4, bandY + 16, 'start', 'band-t');
+      k0 = k;
+    }
+  }
+  const pv = data.map(function (d, k) { return (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + VY(d.v).toFixed(1); }).join(' ');
+  const pi = data.map(function (d, k) { return (k ? 'L' : 'M') + X(k).toFixed(1) + ' ' + IY(d.i).toFixed(1); }).join(' ');
+  s.appendChild(svg('path', { 'class': 'p-v', d: pv }));
+  s.appendChild(svg('path', { 'class': 'p-i', d: pi }));
+  box.innerHTML = '';
+  box.appendChild(s);
+
+  // 一句話的結果
+  const tail = data.slice(-12);
+  const vmin = Math.min.apply(null, tail.map(function (d) { return d.v; }));
+  const vmax = Math.max.apply(null, tail.map(function (d) { return d.v; }));
+  const last = data[N - 1];
+  const rd = $('fbRead');
+  let msg, bad = false;
+  if (gain === 0) {
+    msg = '沒有修正：接上負載後電壓掉到 ' + last.v.toFixed(1) + ' V，就停在那裡，沒有人補。電流超過限流也沒有人管。';
+    bad = last.v < 98;
+  } else if (vmax - vmin > 3) {
+    msg = '修得太用力：每次都補過頭，電壓在 ' + vmin.toFixed(0) + ' 到 ' + vmax.toFixed(0) + ' V 之間來回晃，停不下來。把修正力道拉小。';
+    bad = true;
+  } else if (last.mode === 'cc') {
+    msg = '電流超過限流，改成守電流：電壓降到 ' + last.v.toFixed(1) + ' V，電流停在 ' + last.i.toFixed(1) + ' A。這時候電壓不對是故意的。';
+  } else {
+    let settle = -1;
+    for (let k = N - 1; k >= 10; k--) { if (Math.abs(data[k].v - 100) > 1) { settle = k + 1; break; } }
+    const n = settle < 0 ? 0 : settle - 10;
+    let over = false;
+    for (let k = 11; k < N; k++) if (data[k].v > 101) over = true;
+    if (n >= N - 11) msg = '修得太慢：到畫面最後還沒回到 100 V（現在 ' + last.v.toFixed(1) + ' V）。把修正力道拉大一點。';
+    else if (over) msg = '拉回來了，但有點過頭：晃了幾下，大約 ' + n + ' 次計算後才停在 100 V。';
+    else msg = '剛好：接上負載後電壓掉一下，大約 ' + n + ' 次計算後拉回 100 V。';
+  }
+  rd.textContent = msg;
+  rd.className = 'readout' + (bad ? ' bad' : '');
+}
+(function initFeedback() {
+  ['fbLoad', 'fbGain', 'fbLim'].forEach(function (id) { $(id).addEventListener('input', renderFeedback); });
+  const box = $('fbPresets');
+  [['沒有修正', 8, 0, 15], ['力道剛好', 8, 0.5, 15], ['太大，振盪', 3, 2.2, 15], ['超過限流', 16, 0.5, 10]].forEach(function (p) {
+    const b = el('button', 'chipbtn', p[0]);
+    b.type = 'button';
+    b.addEventListener('click', function () {
+      $('fbLoad').value = p[1]; $('fbGain').value = p[2]; $('fbLim').value = p[3];
+      renderFeedback();
+    });
+    box.appendChild(b);
+  });
+})();
+
+/* =========================================================
+   第 4 段：工作卡
+   ========================================================= */
+function renderJobs() {
+  const list = $('jobList');
+  list.innerHTML = '';
+  JOBS.forEach(function (j, i) {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(j.id === state.job));
+    b.appendChild(el('span', 'n', String(i + 1)));
+    b.appendChild(document.createTextNode(j.name));
+    b.addEventListener('click', function () { openJob(j.id, false); });
+    list.appendChild(b);
+  });
+  const j = JOBS.find(function (x) { return x.id === state.job; }) || JOBS[0];
+  const card = $('jobCard');
+  card.innerHTML = '';
+  card.appendChild(el('h3', null, (JOBS.indexOf(j) + 1) + '. ' + j.name));
+  card.appendChild(el('p', 'say', j.say));
+  const dl = el('dl');
+  [['不做會怎樣', j.ifnot, false], ['多久一次，為什麼', j.often, false], ['單核的例子', j.solo, false],
+   ['多核的例子', j.multi, false], ['換成別的電源', j.other, false]].forEach(function (r) {
+    const w = el('div');
+    w.appendChild(el('dt', null, r[0]));
+    const dd = el('dd');
+    if (r[2]) dd.innerHTML = r[1]; else dd.textContent = r[1];
+    w.appendChild(dd);
+    dl.appendChild(w);
+  });
+  card.appendChild(dl);
+  const back = el('a', 'back', '↑ 回到主圖');
+  back.href = '#machine';
+  card.appendChild(back);
+}
+function openJob(id, scroll) {
+  if (!JOBS.some(function (j) { return j.id === id; })) return;
+  state.job = id;
+  renderJobs();
+  if (scroll) $('jobs').scrollIntoView({ behavior: reduceMotion.matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+/* =========================================================
+   第 5 段：練習
+   ========================================================= */
+function exVerdict(caseObj, jobId, binId) {
+  const a = caseObj.ans[jobId];
+  const job = EX_JOBS.find(function (j) { return j.id === jobId; });
+  const order = EX_BINS.map(function (b) { return b.id; });
+  if (binId === a.best) return { v: 'ok', head: '✓ 合理', text: a.why };
+  if (a.alt && a.alt[binId]) return { v: 'alt', head: '△ 也可以，有取捨', text: a.alt[binId] };
+  const bestName = EX_BINS.find(function (b) { return b.id === a.best; }).name;
+  if (binId === 'hw') return { v: 'bad', head: '✗ 再想想', text: '硬體電路做不了這件事：它要計算、要記住、要看前後順序。比較適合的是「' + bestName + '」。' };
+  if (order.indexOf(binId) > order.indexOf(a.best)) {
+    return { v: 'bad', head: '✗ 太慢', text: (job.late || '這件事等不了這麼久。') + '比較適合的是「' + bestName + '」。' };
+  }
+  return { v: 'bad', head: '✗ 不必這麼快', text: '這件事晚幾毫秒不會壞東西。放這裡只是吃掉快工作的時間。比較適合的是「' + bestName + '」。' };
+}
+function exPlace(jobId, binId) {
+  const c = EX_CASES[state.exCase];
+  state.exPlaced[state.exCase][jobId] = binId;
+  state.exSel = null;
+  const v = exVerdict(c, jobId, binId);
+  const job = EX_JOBS.find(function (j) { return j.id === jobId; });
+  renderExercise();
+  const fb = $('exFb');
+  fb.innerHTML = '';
+  fb.appendChild(el('b', null, job.name + ' → ' + EX_BINS.find(function (b) { return b.id === binId; }).name + '：' + v.head));
+  fb.appendChild(document.createTextNode(v.text));
+  const placed = state.exPlaced[state.exCase];
+  const allOk = EX_JOBS.every(function (j) { return placed[j.id] && exVerdict(c, j.id, placed[j.id]).v !== 'bad'; });
+  if (allOk) {
+    fb.appendChild(el('b', null, '8 份都放好了。'));
+    fb.appendChild(document.createTextNode('換另一個案子排排看：三個案子排出來幾乎一樣。工作不會變，變的只是誰來做、多久做一次。'));
+  }
+}
+function makeChip(job, placedBin) {
+  const c = EX_CASES[state.exCase];
+  const b = el('button', 'jchip');
+  b.type = 'button';
+  b.draggable = true;
+  b.setAttribute('aria-pressed', String(state.exSel === job.id));
+  if (placedBin) {
+    const v = exVerdict(c, job.id, placedBin);
+    b.classList.add('v-' + v.v);
+    b.appendChild(el('span', 'mark', v.head.charAt(0)));
+  }
+  b.appendChild(document.createTextNode(job.name));
+  b.addEventListener('click', function () {
+    state.exSel = state.exSel === job.id ? null : job.id;
+    renderExercise();
+    if (state.exSel) {
+      $('exFb').textContent = '已選「' + job.name + '」。現在點一個位置把它放進去。';
+      const again = document.querySelector('.jchip[data-job="' + job.id + '"]');
+      if (again) again.focus();
+    }
+  });
+  b.dataset.job = job.id;
+  b.addEventListener('dragstart', function (ev) { ev.dataTransfer.setData('text/plain', job.id); ev.dataTransfer.effectAllowed = 'move'; });
+  return b;
+}
+function renderExercise() {
+  const seg = $('caseSeg');
+  seg.innerHTML = '';
+  seg.className = 'cases seg';
+  EX_CASES.forEach(function (c, i) {
+    const b = el('button');
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(i === state.exCase));
+    b.appendChild(document.createTextNode(c.name));
+    b.appendChild(el('small', null, c.small));
+    b.addEventListener('click', function () { state.exCase = i; state.exSel = null; renderExercise(); $('exFb').textContent = '先點一份工作，再點要放的位置。'; });
+    seg.appendChild(b);
+  });
+  const c = EX_CASES[state.exCase];
+  $('caseDesc').textContent = c.desc;
+  const placed = state.exPlaced[state.exCase];
+  const tray = $('tray');
+  tray.innerHTML = '';
+  const waiting = EX_JOBS.filter(function (j) { return !placed[j.id]; });
+  waiting.forEach(function (j) { tray.appendChild(makeChip(j, null)); });
+  if (!waiting.length) tray.appendChild(el('span', 'tray-empty', '都放進去了。點任何一份可以再搬。'));
+  const bins = $('bins');
+  bins.innerHTML = '';
+  bins.classList.toggle('armed', !!state.exSel);
+  EX_BINS.forEach(function (bn) {
+    const d = el('div', 'bin');
+    const hb = el('button', 'binbtn');
+    hb.type = 'button';
+    hb.appendChild(document.createTextNode(bn.name));
+    hb.appendChild(el('small', null, state.exSel ? '點這裡放進來' : bn.sub));
+    hb.addEventListener('click', function () {
+      if (state.exSel) exPlace(state.exSel, bn.id);
+      else $('exFb').textContent = '先點一份工作，再點要放的位置。';
+    });
+    d.appendChild(hb);
+    EX_JOBS.forEach(function (j) { if (placed[j.id] === bn.id) d.appendChild(makeChip(j, bn.id)); });
+    d.addEventListener('dragover', function (ev) { ev.preventDefault(); d.classList.add('over'); });
+    d.addEventListener('dragleave', function () { d.classList.remove('over'); });
+    d.addEventListener('drop', function (ev) {
+      ev.preventDefault();
+      d.classList.remove('over');
+      const id = ev.dataTransfer.getData('text/plain');
+      if (EX_JOBS.some(function (j) { return j.id === id; })) exPlace(id, bn.id);
+    });
+    bins.appendChild(d);
+  });
+}
+$('exReset').addEventListener('click', function () {
+  state.exPlaced[state.exCase] = {};
+  state.exSel = null;
+  renderExercise();
+  $('exFb').textContent = '清空了。先點一份工作，再點要放的位置。';
+});
+
+/* =========================================================
+   啟動
+   ========================================================= */
+renderArchButtons();
+renderScenButtons();
+buildMachine();
+layoutMachine();
+renderStep();
+renderBudget();
+renderFeedback();
+renderJobs();
+renderExercise();
+$('exFb').textContent = '先點一份工作，再點要放的位置。';
+requestAnimationFrame(tick);
+
+let lastW = mach.clientWidth;
+function onResize() {
+  if (mach.clientWidth === lastW) return;
+  lastW = mach.clientWidth;
+  layoutMachine();
+  renderStep();
+  renderFeedback();
+}
+if (window.ResizeObserver) new ResizeObserver(onResize).observe(mach);
+window.addEventListener('resize', onResize);
+</script>
+</body>
+</html>

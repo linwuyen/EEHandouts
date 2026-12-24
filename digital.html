@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f5f7fb">
-  <meta name="description" content="EE Handouts 數位控制與量測：取樣時間、離散 PI、Bode 與延遲，ADC 量測鏈、分段校正、RMS 與功率。含互動實驗與小測驗。">
+  <meta name="description" content="EE Handouts 數位控制與量測：取樣時間、離散 PI、Bode 與延遲，ADC 量測鏈、分段校正、RMS 與功率，以及封包、DMA、多核心、記憶體與上電。含互動實驗與小測驗。">
   <title>EE Handouts｜數位控制與量測</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./learning.css">
@@ -14,9 +14,12 @@
   <link rel="stylesheet" href="./digital/digital.css">
   <link rel="stylesheet" href="./vendor/katex/katex.min.css">
   <link rel="icon" type="image/svg+xml" href="./favicon.svg">
+  <script defer src="./escape-html.js"></script>
   <script defer src="./digital-data.js"></script>
   <script defer src="./digital-control-data.js"></script>
   <script defer src="./digital-measure-data.js"></script>
+  <script defer src="./digital-embedded-data.js"></script>
+  <script defer src="./digital-protect-data.js"></script>
   <script defer src="./digital-diagrams.js"></script>
   <script defer src="./vendor/katex/katex.min.js"></script>
   <script defer src="./learning-core.js"></script>
@@ -42,9 +45,10 @@
         <a href="./index.html" class="side-home volume-link"><span class="nav-emblem">Ⅰ</span>上冊 · 基礎 107 頁 <span class="nav-chevron">›</span></a>
         <a href="./middle.html" class="side-home volume-link"><span class="nav-emblem">Ⅱ</span>中冊 · DC-DC R2 · 169 頁 <span class="nav-chevron">›</span></a>
         <a href="./advanced.html" class="side-home volume-link"><span class="nav-emblem">Ⅲ</span>進階電力電子實驗室 <span class="nav-chevron">›</span></a>
+        <a href="./power-firmware-map.html" class="side-home volume-link"><span class="nav-emblem">Ⅴ</span>電源韌體全圖 <span class="nav-chevron">›</span></a>
       </nav>
       <div class="side-bottom">
-        <div class="side-progress"><div class="side-progress-head"><span>你的學習進度</span><strong id="side-percent">0%</strong></div><div class="progress-track"><div id="side-progress-fill" class="progress-fill"></div></div><small id="side-progress-count">0 / 19 節完成</small></div>
+        <div class="side-progress"><div class="side-progress-head"><span>你的學習進度</span><strong id="side-percent">0%</strong></div><div class="progress-track"><div id="side-progress-fill" class="progress-fill"></div></div><small id="side-progress-count">0 / 44 節完成</small></div>
         <div class="side-meta">Ⅳ 數位控制與量測<br>教學用途 · 繁體中文</div>
       </div>
     </aside>
@@ -65,7 +69,7 @@
       <main id="main-content" class="page" tabindex="-1" aria-live="polite">
         <section class="loading-card" aria-label="正在載入課程">
           <span class="loading-ornament">∿</span>
-          <h1>EE Handouts · 數位控制與量測</h1><p>讀取兩個章節中…</p>
+          <h1>EE Handouts · 數位控制與量測</h1><p>讀取三個章節中…</p>
         </section>
       </main>
       <footer class="footer">EE HANDOUTS <span>／</span> 從物理現象理解控制與電力轉換 <span>·</span> 2026</footer>
@@ -74,7 +78,7 @@
   <div id="search-overlay" class="search-overlay" hidden>
     <div id="search-backdrop" class="search-backdrop"></div>
     <section class="search-panel" role="dialog" aria-modal="true" aria-labelledby="search-title">
-      <div class="search-input-wrap"><span>⌕</span><label class="sr-only" id="search-title" for="search-input">搜尋課程</label><input id="search-input" type="search" placeholder="搜尋：Bode、條件積分、RMS、中心差分…" autocomplete="off"><button id="search-close" type="button" aria-label="關閉搜尋">Esc</button></div>
+      <div class="search-input-wrap"><span>⌕</span><label class="sr-only" id="search-title" for="search-input">搜尋課程</label><input id="search-input" type="search" placeholder="搜尋：Bode、條件積分、RMS、CRC、DMA…" autocomplete="off"><button id="search-close" type="button" aria-label="關閉搜尋">Esc</button></div>
       <div id="search-results" class="search-results"></div>
       <div class="search-hint">↑ ↓ 選擇結果　Enter 開啟　Esc 關閉</div>
     </section>

@@ -56,7 +56,7 @@ near(4*10/Math.PI,12.732395447351628,'P9 square fundamental');
 near(5/Math.hypot(5,3),0.8574929257125441,'P10 PF');
 near(1/Math.sqrt(1+.75**2),.8,'P11 THD PF');
 const html=readFileSync('index.html','utf8'),app=readFileSync('app.js','utf8');
-assert.ok(html.includes('./upper-page-guides.js')&&html.includes('./middle-page-guides.css'));
+assert.ok(html.includes('./guides/upper-index.js')&&html.includes('./guide-loader.js')&&html.includes('./middle-page-guides.css'));
 assert.ok(app.includes('EE_UPPER_PAGE_GUIDES')&&/D\.volume\s*===\s*['"]middle['"]/.test(app));
 const idealQ=0.5728073049705201, frequencyRatio=17.23/22.15362435;
 assert.ok(Math.abs(1/Math.hypot(1-frequencyRatio**2,frequencyRatio/idealQ)-Math.SQRT1_2)<.0001);

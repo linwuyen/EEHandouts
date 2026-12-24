@@ -1,7 +1,7 @@
 /* Seven interactive learning labs for the middle DC-DC volume. Idealized / educational models only. */
 (function () {
   'use strict';
-  function esc(s){return String(s).replace(/[&<>"']/g,function(ch){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]})}
+  var esc=window.EE_ESC;
   function k(id,name,min,max,step,value,unit){return {id:id,name:name,min:min,max:max,step:step,value:value,unit:unit}}
   function f(x,n){return Number.isFinite(x)?x.toFixed(n===undefined?2:n):'—'}
   // Ideal non-synchronous Buck: in DCM the inductor current clamps at zero
