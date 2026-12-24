@@ -29,7 +29,7 @@
     return operation;
   }
 
-  function e(s){return String(s||'').replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  var e=window.EE_ESC;
   function normalizeText(t){return String(t||'').normalize('NFKC').replace(/\s+/g,'').toLowerCase()}
   function db(){
     return new Promise(function(resolve,reject){
