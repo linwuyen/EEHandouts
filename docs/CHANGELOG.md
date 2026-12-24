@@ -2,6 +2,10 @@
 
 從原 README 移出的各輪修正、Review 紀錄與逐頁深化批次，內容未改寫。
 
+## 2026-12-24 授權
+
+- 新增 `LICENSE`（程式：MIT）與 `LICENSE-CONTENT`（教學內容：CC BY-NC-SA 4.0），範圍與例外寫在 README「授權」一節。第三方軟體與原講義不在其內。
+
 ## 2026-12-24 共用跳脫函式與逐頁導讀分章載入
 
 - `escape-html.js` 是全站唯一的 HTML 跳脫函式（`EE_ESC`），取代原本散在 9 個檔案裡的各自版本。其中 `advanced-app.js` 的版本漏了單引號，遇到 `'` 會輸出 `undefined`；進階實驗室目前的文字沒有單引號，所以先前沒有顯示錯誤。`null`／`undefined` 現在一律輸出空字串。`workbench/` 是由雜湊鎖定的移入檔案，維持原樣。
