@@ -44,6 +44,8 @@
   var icons={wave:'∿',magnet:'⊗',pulse:'▥',chip:'▦',rectifier:'⇄',triphase:'△',signal:'⌁'};
   function $ (sel,root){return (root||document).querySelector(sel)}
   var LV=null,VV=null;
+  // Page guides arrive one chapter at a time (guide-loader.js); absent on volumes without handout pages.
+  var GL=window.EE_GUIDES||null;
   function newSalt(){return Math.floor(Math.random()*4294967296)}
   var pageSalt=newSalt();
   // Choices are shown shuffled; data-index stays the original index, so grading is unaffected.
@@ -61,7 +63,7 @@
     var storage=null;try{storage=window.localStorage}catch(err){storage=null}
     LV=window.EE_LEARN_VIEWS.create({
       D:D,e:e,flat:flat,storage:storage,progressKey:progressKey,
-      guides:D.volume==='middle'?window.EE_PAGE_GUIDES:window.EE_UPPER_PAGE_GUIDES,
+      guides:GL?GL.guides:D.volume==='middle'?window.EE_PAGE_GUIDES:window.EE_UPPER_PAGE_GUIDES,cardGuides:GL?GL.cardGuides:null,
       chapterForPage:chapterForPage,readingSection:readingSection,chapterDone:chapterDone,completed:completed,
       lessonPath:lessonPath,chapterPath:chapterPath,toast:toast,refreshChrome:refreshChrome,choiceButtons:choiceButtons,newSalt:newSalt,
       onSave:function(ok){learnUnsaved=!ok;showSaveState()},
@@ -90,8 +92,7 @@
     if(!next){next=document.createElement('a');next.id='next-step';next.className='btn btn-primary next-step';var actions=$('.top-actions');if(actions)actions.insertBefore(next,actions.firstChild)}
     var ns=LV.nextStep();next.href=ns.url;next.textContent='下一步 →';next.title=ns.label;next.setAttribute('aria-label','下一步：'+ns.label);
   }
-  function escapeHTML(s){return String(s==null?'':s).replace(/[&<>"']/g,function(k){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]})}
-  function e(s){return escapeHTML(s)}
+  var e=window.EE_ESC;
 
   // Math notation comes from authored TeX, not fragile regex conversions of prose.
   // Original source text stays available for search and if the external renderer is unavailable.
@@ -373,6 +374,21 @@
     return '<div class="quiz-shell" style="--c:'+c.accent+'"><a class="back-link" href="'+chapterPath(c)+'">← 返回 '+e(c.title)+'</a><div class="page-header"><div class="eyebrow">KNOWLEDGE CHECK</div><h1>'+e(c.short)+' · 章末測驗</h1><p>每節一題，選完會顯示正確答案與原因。</p></div><div class="quiz-meter"><span>第 '+(q.index+1)+' / '+n+' 題</span><span>目前答對 '+q.score+' 題</span></div><div class="quiz-progress"><div class="progress-track"><div class="progress-fill" style="width:'+pct(q.index,n)+'%"></div></div></div><div class="panel quiz-card"><span class="pill">第 '+(q.index+1)+' 題</span><div class="quiz-prompt">'+e(item.q)+'</div><div class="quiz-choices">'+choices+'</div>'+(q.answer===null?'':'<div class="quiz-feedback">'+e(item.reason)+'</div><div style="margin-top:18px;text-align:right"><button class="btn btn-primary" data-action="quiz-next">'+(q.index===n-1?'查看結果':'下一題 →')+'</button></div>')+'</div></div>';
   }
   function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false')}
+  // Which chapters of page guides a route shows. Review cards and the dashboard quote any chapter.
+  function guideNeed(r,c,pg,isSource,sheetAll){
+    if(!GL)return null;
+    if(sheetAll||LV&&r.type==='review'||VV&&r.type==='progress')return 'all';
+    if(LV&&r.type==='sheet'&&c)return {chapter:c.id};
+    return isSource?{page:pg}:null;
+  }
+  function waitForGuides(need,keepScroll){
+    var hash=location.hash;
+    main.innerHTML='<section class="loading-card" role="status"><span class="loading-ornament">∿</span><p>載入導讀中…</p></section>';
+    updateLearnChrome();closeMenu();
+    GL.ensure(need).then(function(){if(location.hash===hash)render(keepScroll)},function(){
+      if(location.hash===hash)main.innerHTML='<section class="loading-card" role="alert"><p><strong>導讀沒有載入成功。</strong>請確認網路連線後再試一次。</p><button class="btn btn-primary" type="button" data-action="retry-guides">重新載入</button></section>';
+    });
+  }
   function render(keepScroll){
     var data=current(),r=data.r,c=data.c,l=data.l,pg=Number(r.id);
     var isSource=r.type==='slide'&&/^\d+$/.test(r.id)&&pg>=1&&pg<=pageCount;
@@ -384,6 +400,8 @@
       location.hash='#home';return;
     }
     updateSidebar(r);updateBreadcrumb(r,c,l);updateEditionLink(r);
+    var need=guideNeed(r,c,pg,isSource,sheetAll);
+    if(need&&!GL.ready(need)){waitForGuides(need,keepScroll);return}
     if(r.type==='home')main.innerHTML=home();
     else if(r.type==='chapter'){main.innerHTML=chapter(c);window.EE_LABS.mount(c.lab,$('#lab-holder'))}
     else if(r.type==='lesson'){main.innerHTML=lesson(c,l);if(window.EE_INTERACTIVE&&$('#lesson-interactive'))window.EE_INTERACTIVE.mount(c,l,$('#lesson-interactive'))}
@@ -428,7 +446,11 @@
     $('#search-results').innerHTML=items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>';
   }
   function refreshSearch(){state.searchItems=searchItems(searchInput.value);state.searchIndex=0;drawSearch()}
-  function openSearch(){state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus()}
+  function openSearch(){
+    state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus();
+    // Search covers every page guide: fetch the rest, then search again with what was typed meanwhile.
+    if(GL&&!GL.ready('all'))GL.ensure('all').then(function(){if(!searchOverlay.hidden)refreshSearch()},function(){});
+  }
   function closeSearch(){searchOverlay.hidden=true;if(state.lastFocus&&state.lastFocus.focus)state.lastFocus.focus()}
   function trapSearchTab(ev){
     if(searchOverlay.hidden||ev.key!=='Tab')return;
@@ -454,6 +476,7 @@
   main.addEventListener('click',function(ev){
     var b=ev.target.closest('button[data-action]');if(!b)return;
     var d=current(),c=d.c,l=d.l,act=b.dataset.action;
+    if(act==='retry-guides'){render();return}
     if(LV&&LV.onClick(b,c,l,rerenderLearn))return;
     if(act==='complete'&&l){
       var marking=!completed.has(l.id);setCompleted(l.id,marking);
@@ -496,5 +519,12 @@
     else{refreshChrome();if(b&&d.l)updateCompleteButton(b,d.l)}
   });
   initLearning();
+  // A chapter of guides arrived: fill in its review cards and refresh the counts that depend on them.
+  if(GL)GL.onLoad(function(){
+    if(!LV)return;
+    LV.hydrate();
+    // Without the index the cards themselves were missing until now, so summaries drawn earlier are stale.
+    if(!GL.chunked&&['home','path','map'].includes(route().type))render(true);else refreshChrome();
+  });
   render();
 })();

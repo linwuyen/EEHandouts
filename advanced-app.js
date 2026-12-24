@@ -6,7 +6,7 @@
   var categories={power:'功率級週期',control:'控制與 MCU',nonideal:'非理想設計'};
   var names={pfc:'PFC',llc:'LLC',psfb:'PSFB',loop:'Bode',timing:'C2000',nonideal:'Buck 損耗',zvs:'ZVS 前提'};
   var ids=Object.keys(engine.catalog),selected=null,values={},cursor=.25,job=null,lastResult=null;
-  function esc(x){return String(x==null?'':x).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','"': '&quot;'}[c];});}
+  var esc=window.EE_ESC;
   function fmt(x,n){if(!Number.isFinite(x))return '—';return Number(x.toFixed(n===undefined?2:n)).toLocaleString('zh-TW',{maximumFractionDigits:n===undefined?2:n});}
   function configValue(x){return esc(fmt(x,Number.isInteger(x)?0:3));}
   function safeId(){var slug;try{slug=decodeURIComponent(location.hash.slice(1)).replace(/^\//,'');}catch(err){slug='pfc';}return ids.includes(slug)?slug:'pfc';}

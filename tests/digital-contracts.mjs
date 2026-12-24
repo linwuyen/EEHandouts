@@ -15,7 +15,7 @@ if (process.argv[2] === '--hash') {
 const ctx = {window: {}, console};
 ctx.window.window = ctx.window;
 vm.createContext(ctx);
-for (const f of ['digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-diagrams.js']) {
+for (const f of ['escape-html.js', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-diagrams.js']) {
   vm.runInContext(read(f), ctx, {filename: f});
 }
 const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.EE_DIAGRAMS;

@@ -2,6 +2,13 @@
 
 從原 README 移出的各輪修正、Review 紀錄與逐頁深化批次，內容未改寫。
 
+## 2026-12-24 共用跳脫函式與逐頁導讀分章載入
+
+- `escape-html.js` 是全站唯一的 HTML 跳脫函式（`EE_ESC`），取代原本散在 9 個檔案裡的各自版本。其中 `advanced-app.js` 的版本漏了單引號，遇到 `'` 會輸出 `undefined`；進階實驗室目前的文字沒有單引號，所以先前沒有顯示錯誤。`null`／`undefined` 現在一律輸出空字串。`workbench/` 是由雜湊鎖定的移入檔案，維持原樣。
+- 逐頁導讀改為每章一個檔案（`guides/`，由 `scripts/build-guides.mjs` 從 `upper-page-guides.js`、`middle-page-guides.js` 產生，不提交）。首頁只下載索引：上冊首次載入的導讀資料由約 132 KB 降到約 5 KB（gzip），中冊由約 67 KB 降到約 3 KB。逐頁導讀與單章速查卡只下載該章；今日複習、學習儀表板、全部章節速查卡與搜尋會補齊全部章節。
+- 索引帶有每頁的卡片骨架，所以到期數、掌握度與「下一步」在導讀下載前就正確；卡片數量與編號不變（上冊 553 張）。下載失敗會顯示說明與「重新載入」按鈕。
+- 新增 `tests/escape-contracts.mjs`、`tests/guide-chunks.mjs`、`tests/guide-loading-smoke.mjs`。
+
 ## 2026-12-22 發布內容與一致性
 
 - 章節磁路實驗的教學顯示門檻由 0.35 T 改為 0.3 T，與課節模型一致；這不是材料飽和值。

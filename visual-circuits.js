@@ -271,7 +271,7 @@
   var DERIVATIONS_BY_TOPO = { buck: ['buck-vs', 'buck-boundary'], boost: ['boost-vs'], buckboost: ['buckboost-vs'], flyback: ['flyback-vs'] };
 
   /* ---------------------------------------------------------- drawing */
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (k) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[k]; }); }
+  var esc = root.EE_ESC;
   function f(x) { return Math.round(x * 10) / 10; }
   var BODY = { inductor: 60, resistor: 50, cap: 12, diode: 30, switch: 40, source: 52 };
   function partSVG(p) {
