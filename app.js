@@ -210,7 +210,7 @@
     link.textContent=legacy?'切換至 R2（169 頁）':'切換至 52 頁版';
   }
   // Volumes of the site, shown on every home page except the current one.
-  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈與分段校正','digital']];
+  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈、通訊與上電','digital'],['power-firmware-map.html','Ⅴ','電源韌體全圖','開機、穩態、限流、保護：每一刻誰在做什麼','map']];
   function volumeLinks(){
     var cur=D.volume||'upper';
     return '<div class="section-title"><h2>其他分冊</h2></div><div class="volume-panels">'+VOLUMES.filter(function(v){return v[4]!==cur}).map(function(v){

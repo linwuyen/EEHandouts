@@ -15,7 +15,7 @@ if (process.argv[2] === '--hash') {
 const ctx = {window: {}, console};
 ctx.window.window = ctx.window;
 vm.createContext(ctx);
-for (const f of ['escape-html.js', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-diagrams.js']) {
+for (const f of ['escape-html.js', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-diagrams.js']) {
   vm.runInContext(read(f), ctx, {filename: f});
 }
 const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.EE_DIAGRAMS;
@@ -24,10 +24,11 @@ const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.E
 assert.equal(D.volume, 'digital');
 assert.equal(D.noPages, true, 'this volume has no handout pages');
 assert.equal(D.progressKey, 'ee.digital.done', 'progress is stored apart from the upper/middle volumes');
-assert.deepEqual(Array.from(D.chapters, c => c.id), ['dctl', 'dmeas']);
+assert.deepEqual(Array.from(D.chapters, c => c.id), ['dctl', 'dmeas', 'demb']);
 const expected = {
   dctl: ['dctl-architecture', 'dctl-timing', 'dctl-feedback', 'dctl-pi', 'dctl-iir', 'dctl-dds', 'dctl-protection', 'dctl-verification', 'dctl-lab-time', 'dctl-lab-freq', 'dctl-lab-delay'],
-  dmeas: ['dmeas-pipeline', 'dmeas-accumulate', 'dmeas-first-test', 'dmeas-calibration', 'dmeas-branch', 'dmeas-power', 'dmeas-evidence', 'dmeas-roadmap']
+  dmeas: ['dmeas-pipeline', 'dmeas-accumulate', 'dmeas-first-test', 'dmeas-calibration', 'dmeas-branch', 'dmeas-power', 'dmeas-evidence', 'dmeas-roadmap'],
+  demb: ['demb-packet', 'demb-dma', 'demb-link-debug', 'demb-multicore', 'demb-sdram', 'demb-acq', 'demb-output-cal', 'demb-wave-core', 'demb-bringup', 'demb-bench']
 };
 const icons = ['wave', 'magnet', 'pulse', 'chip', 'rectifier', 'triphase', 'signal'];
 const lessons = [];
@@ -57,7 +58,7 @@ for (const c of D.chapters) {
     }
   }
 }
-assert.equal(lessons.length, 19);
+assert.equal(lessons.length, 29);
 assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length, 'lesson ids are unique');
 
 // Text fields are HTML-escaped on render, so markup or Markdown would show up literally.
@@ -91,18 +92,23 @@ for (const f of ['digital/control/lab.js', 'digital/control/frequency-view.js', 
   for (const [, ch, id] of read(f).matchAll(/#lesson\/(dctl|dmeas)\/((?:dctl|dmeas)-[a-z-]+)/g)) assert.ok(lessonIds.has(id) && id.startsWith(ch), `${f} links to unknown lesson ${id}`);
 }
 for (const [, id] of read('digital/measure/roadmap-stages.js').matchAll(/\['(dmeas-[a-z-]+)'/g)) assert.ok(lessonIds.has(id), 'roadmap learn link ' + id);
+for (const f of ['digital/embedded/labs.js', 'digital/embedded/exercises.js']) {
+  const ids = [...read(f).matchAll(/^  '(demb-[a-z-]+)':/gm)].map(m => m[1]);
+  assert.deepEqual(ids, expected.demb, f + ' covers every lesson of the chapter');
+}
 const exerciseKeys = [...read('digital/measure/exercises.js').matchAll(/^  '(dmeas-[a-z-]+)': \[/gm)].map(m => m[1]);
 assert.ok(exerciseKeys.length >= 6);
 for (const id of exerciseKeys) assert.ok(lessonIds.has(id), 'exercise group for unknown lesson ' + id);
-assert.ok(D.chapters.every(c => ['pi-loop', 'measure-lab'].includes(c.lab)), 'chapter labs are mounted by digital/labs.js');
+assert.ok(D.chapters.every(c => ['pi-loop', 'measure-lab', 'embedded-lab'].includes(c.lab)), 'chapter labs are mounted by digital/labs.js');
 
 // ---- entry page loads only files that exist, and the volume is reachable
 const html = read('digital.html');
 for (const [, file] of html.matchAll(/(?:href|src)="\.\/([^"#?]+)"/g)) assert.ok(existsSync(file), 'digital.html references missing ' + file);
 for (const f of ['index.html', 'middle.html', 'advanced.html']) assert.ok(read(f).includes('href="./digital.html"'), f + ' links to the 數位控制與量測 volume');
+for (const f of ['index.html', 'middle.html', 'advanced.html', 'digital.html']) assert.ok(read(f).includes('href="./power-firmware-map.html"'), f + ' links to the 電源韌體全圖 page');
 assert.ok(read('learning-views.js').includes("'digital.html'"), 'learning path lists the volume');
 assert.ok(read('README.md').includes('digital.html'), 'README documents the volume');
-for (const asset of ['digital.html', 'digital-control-data.js', 'digital-measure-data.js', 'digital/labs.js']) assert.ok(read('scripts/check-published-head.sh').includes(asset), 'post-deploy check covers ' + asset);
+for (const asset of ['digital.html', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'power-firmware-map.html', 'digital/labs.js']) assert.ok(read('scripts/check-published-head.sh').includes(asset), 'post-deploy check covers ' + asset);
 
 // ---- employer/product material must not reach the public site
 // The blocked terms (employer and product names, private-repository commit prefixes, board part
@@ -138,7 +144,7 @@ assert.equal(findBlocked('a Pro-Be here', probe), 1, 'matcher normalises case, s
 assert.equal(findBlocked('no match', probe), -1);
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'}).split('\n').filter(f => f && !f.startsWith('vendor/') && !f.startsWith('node_modules/') && existsSync(f) && statSync(f).isFile());
 const siteWide = byLength(SITE_WIDE), digitalOnly = byLength(SITE_WIDE.concat(DIGITAL_ONLY));
-const digitalFiles = new Set(['digital.html', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-diagrams.js']
+const digitalFiles = new Set(['digital.html', 'power-firmware-map.html', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-diagrams.js']
   .concat(readdirSync('digital', {recursive: true}).map(f => 'digital/' + f).filter(f => statSync(f).isFile())));
 for (const f of tracked) {
   if (/\.(png|jpe?g|gif|pdf|woff2?|ttf|ico)$/i.test(f)) continue;

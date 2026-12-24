@@ -32,7 +32,8 @@
     ['SPI 正式評量', 'workbench/spi-assessment.html'],
     ['V8 正式評量', 'workbench/v8-assessment.html'],
     ['實驗紀錄與備份', 'workbench/records.html'],
-    ['數位控制與量測（PI、Bode、量測鏈與校正）', 'digital.html']
+    ['數位控制與量測（PI、Bode、量測鏈與韌體實作）', 'digital.html'],
+    ['電源韌體全圖（開機到保護，每一刻誰在做什麼）', 'power-firmware-map.html']
   ];
 
   function create(ctx) {

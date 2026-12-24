@@ -31,15 +31,15 @@ try {
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => { if (msg.type() === 'error' && !/favicon/.test(msg.text())) errors.push(msg.text()); });
 
-  await run('home: two chapters, no handout pages, other volumes', async () => {
+  await run('home: three chapters, no handout pages, other volumes', async () => {
     await go(page, 'digital.html#home');
-    assert.equal(await page.locator('.subject-card').count(), 2);
-    assert.equal(await page.locator('#chapter-nav a').count(), 2);
+    assert.equal(await page.locator('.subject-card').count(), 3);
+    assert.equal(await page.locator('#chapter-nav a').count(), 3);
     const hero = await page.locator('.hero').innerText();
     assert.ok(!hero.includes('講義頁碼'), 'no handout page stat');
     assert.ok(!(await page.locator('.subject-card').first().innerText()).includes('P.'), 'no page range on cards');
-    assert.deepEqual(await page.locator('.volume-panel').evaluateAll(a => a.map(x => x.getAttribute('href'))), ['./index.html', './middle.html', './advanced.html']);
-    for (const href of ['./index.html', './middle.html', './advanced.html']) assert.equal(await page.locator(`#side-nav a[href="${href}"]`).count(), 1);
+    assert.deepEqual(await page.locator('.volume-panel').evaluateAll(a => a.map(x => x.getAttribute('href'))), ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html']);
+    for (const href of ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html']) assert.equal(await page.locator(`#side-nav a[href="${href}"]`).count(), 1);
     await page.goto(BASE + '/digital.html#slides/all');
     await page.waitForFunction(() => location.hash === '#home');
   });
@@ -47,8 +47,8 @@ try {
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({
     c: c.id, id: l.id, diagrams: (l.sections || []).filter(s => s.diagram).length, interactive: window.EE_INTERACTIVE.has(l.id)
   }))));
-  await run('all 19 lessons: math, diagrams, deep sections and interactive mounts', async () => {
-    assert.equal(lessons.length, 19);
+  await run('all 29 lessons: math, diagrams, deep sections and interactive mounts', async () => {
+    assert.equal(lessons.length, 29);
     for (const l of lessons) {
       await go(page, `digital.html#lesson/${l.c}/${l.id}`);
       await page.waitForFunction(() => document.querySelectorAll('.equation-list').length > 0 && [...document.querySelectorAll('.equation-list')].every(x => x.classList.contains('math-ready') || x.dataset.mathError || x.dataset.mathStyleMissing), null, {timeout: 20000});
@@ -104,6 +104,34 @@ try {
     assert.equal(await page.locator('#lesson-explain').getAttribute('data-locked'), 'false', 'operating the lesson unlocks the self-explanation');
   });
 
+  await run('embedded chapter: packet, buffer, core, memory, sampling and shutdown labs', async () => {
+    const text = async sel => (await page.locator(sel).first().innerText()).trim();
+    await go(page, 'digital.html#chapter/demb');
+    await page.locator('#lab-holder [data-case="range"]').click();
+    assert.ok((await text('#lab-holder [data-viz="packet"] [data-status]')).includes('超出允許範圍'));
+    assert.equal(await text('#lab-holder [data-val="swap"]'), '128.0 µs');
+    await page.locator('#lab-holder [data-in="worstUs"]').fill('150');
+    assert.ok((await text('#lab-holder [data-viz="buffer"] [data-status]')).includes('來不及'));
+    await go(page, 'digital.html#lesson/demb/demb-multicore');
+    for (const ev of ['A', 'finish', 'B', 'C', 'finish']) await page.locator(`[data-event="${ev}"]`).click();
+    assert.equal(await text('[data-val="applied"]'), 'C');
+    await go(page, 'digital.html#lesson/demb/demb-sdram');
+    assert.equal(await text('[data-val="sweep"]'), '32 個');
+    await page.locator('[data-col="3"]').click();
+    assert.equal(await text('[data-val="sweep"]'), '0 個');
+    await go(page, 'digital.html#lesson/demb/demb-acq');
+    await page.locator('[data-in="windowNs"]').fill('1000');
+    assert.equal(await text('[data-val="temp"]'), '40.0 °C');
+    await go(page, 'digital.html#lesson/demb/demb-wave-core');
+    assert.equal(await text('[data-val="off"]'), '70.0 ms');
+    await page.locator('[data-kind="fault"]').click();
+    assert.ok((await text('[data-val="off"]')).includes('立即'));
+    const ex = page.locator('[data-exercise="emb-wave-off"]');
+    await ex.locator('input').fill('45');
+    await ex.locator('button[type="submit"]').click();
+    await ex.locator('.exercise-feedback .ok').waitFor();
+  });
+
   await run('learning loop: pretest, quiz, review, path, sheet, map and progress', async () => {
     await go(page, 'digital.html#pretest/dctl');
     await go(page, 'digital.html#quiz/dmeas');
@@ -114,7 +142,7 @@ try {
       assert.ok(!(await page.locator('#main-content').innerText()).includes('P.undefined'), r + ' page references');
     }
     await go(page, 'digital.html#path');
-    assert.equal(await page.locator('.path-row').count(), 2);
+    assert.equal(await page.locator('.path-row').count(), 3);
     await go(page, 'digital.html#lesson/dctl/dctl-pi');
     await page.locator('#quick-check .quiz-choice').first().click();
     await go(page, 'digital.html#review');
@@ -160,7 +188,7 @@ try {
   const phone = await browser.newContext({viewport: {width: 390, height: 844}, deviceScaleFactor: 1});
   const mobile = await phone.newPage();
   await run('390 px: home, lessons and labs without horizontal overflow', async () => {
-    for (const r of ['#home', '#chapter/dctl', '#chapter/dmeas', '#lesson/dctl/dctl-lab-freq', '#lesson/dctl/dctl-dds', '#lesson/dmeas/dmeas-pipeline', '#lesson/dmeas/dmeas-calibration', '#sheet/all']) {
+    for (const r of ['#home', '#chapter/dctl', '#chapter/dmeas', '#lesson/dctl/dctl-lab-freq', '#lesson/dctl/dctl-dds', '#lesson/dmeas/dmeas-pipeline', '#lesson/dmeas/dmeas-calibration', '#chapter/demb', '#lesson/demb/demb-multicore', '#lesson/demb/demb-sdram', '#lesson/demb/demb-acq', '#lesson/demb/demb-wave-core', '#sheet/all']) {
       await go(mobile, 'digital.html' + r);
       await mobile.waitForTimeout(150);
       await noOverflow(mobile, r);
@@ -172,4 +200,4 @@ try {
   await browser.close();
 }
 if (failures.length) { console.error('FAILED', failures); process.exit(1); }
-console.log('DIGITAL BROWSER PASS: 19 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');
+console.log('DIGITAL BROWSER PASS: 29 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');

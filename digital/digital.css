@@ -162,3 +162,6 @@
 .dg-measure .ms-detail-grid p{font-size:calc(13px*var(--fs));line-height:1.8;margin-top:4px}
 .dg-measure .ms-learn{font-size:calc(12px*var(--fs));color:#5e775c;margin-top:10px}
 @media(max-width:680px){.dg-measure .ms-detail-grid{grid-template-columns:1fr}}
+
+/* 韌體實作章：手機上 SVG 會縮小，把圖內文字放大補回來 */
+@media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"]) svg text{font-size:20px}.dg-measure .viz[data-viz="memory"] svg text{font-size:18px}}
