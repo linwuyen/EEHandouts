@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, statSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import vm from 'node:vm';
+import {checkChapterFiles} from './helpers/chapter-contract.mjs';
 
 const read = f => readFileSync(f, 'utf8');
 if (process.argv[2] === '--hash') {
@@ -18,7 +19,7 @@ vm.createContext(ctx);
 // The chapter source files are named once, in digital-data.js (the published page loads them by chapter).
 for (const f of ['escape-html.js', 'digital-data.js']) vm.runInContext(read(f), ctx, {filename: f});
 const SOURCES = Array.from(ctx.window.EE_DATA.chapterSources);
-assert.deepEqual(SOURCES, ['digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js']);
+assert.deepEqual(SOURCES, ['digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js', 'digital-loop-data.js', 'digital-sync-data.js', 'digital-sequence-data.js', 'digital-firmware-data.js']);
 for (const f of SOURCES.concat('digital-diagrams.js')) vm.runInContext(read(f), ctx, {filename: f});
 const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.EE_DIAGRAMS;
 
@@ -26,12 +27,16 @@ const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.E
 assert.equal(D.volume, 'digital');
 assert.equal(D.noPages, true, 'this volume has no handout pages');
 assert.equal(D.progressKey, 'ee.digital.done', 'progress is stored apart from the upper/middle volumes');
-assert.deepEqual(Array.from(D.chapters, c => c.id), ['dctl', 'dmeas', 'demb', 'dprot']);
+assert.deepEqual(Array.from(D.chapters, c => c.id), ['dctl', 'dmeas', 'demb', 'dprot', 'dloop', 'dsync', 'dseq', 'dfw']);
 const expected = {
   dctl: ['dctl-architecture', 'dctl-timing', 'dctl-feedback', 'dctl-pi', 'dctl-iir', 'dctl-dds', 'dctl-protection', 'dctl-verification', 'dctl-lab-time', 'dctl-lab-freq', 'dctl-lab-delay'],
   dmeas: ['dmeas-pipeline', 'dmeas-accumulate', 'dmeas-first-test', 'dmeas-calibration', 'dmeas-branch', 'dmeas-power', 'dmeas-evidence', 'dmeas-roadmap'],
   demb: ['demb-packet', 'demb-dma', 'demb-dma-chain', 'demb-link-debug', 'demb-spi-slave', 'demb-fast-link', 'demb-ring', 'demb-multicore', 'demb-slice', 'demb-done', 'demb-sdram', 'demb-flash', 'demb-acq', 'demb-output-cal', 'demb-hrpwm', 'demb-wave-core', 'demb-bringup', 'demb-bench'],
-  dprot: ['dprot-sense', 'dprot-remote', 'dprot-logic', 'dprot-window', 'dprot-believe', 'dprot-ramp', 'dprot-fan']
+  dprot: ['dprot-sense', 'dprot-remote', 'dprot-logic', 'dprot-window', 'dprot-believe', 'dprot-ramp', 'dprot-fan'],
+  dloop: ['dloop-cvccp', 'dloop-slow-trim', 'dloop-fixed-gain', 'dloop-limit-first', 'dloop-trip-chain', 'dloop-bus-runaway', 'dloop-deadtime', 'dloop-center-sample', 'dloop-carrier'],
+  dsync: ['dsync-droop', 'dsync-close', 'dsync-pll', 'dsync-phase', 'dsync-multi', 'dsync-two-board', 'dsync-arb', 'dsync-sequence', 'dsync-ext-analog'],
+  dseq: ['dseq-powerup', 'dseq-range', 'dseq-transition', 'dseq-heartbeat', 'dseq-ac-qualify', 'dseq-fault-pipeline', 'dseq-fmea'],
+  dfw: ['dfw-param-pass', 'dfw-isr-alive', 'dfw-isr-budget', 'dfw-crash', 'dfw-memory', 'dfw-toolchain', 'dfw-bypass', 'dfw-regmap']
 };
 const icons = ['wave', 'magnet', 'pulse', 'chip', 'rectifier', 'triphase', 'signal'];
 const lessons = [];
@@ -61,7 +66,7 @@ for (const c of D.chapters) {
     }
   }
 }
-assert.equal(lessons.length, 44);
+assert.equal(lessons.length, 77);
 assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length, 'lesson ids are unique');
 
 // Text fields are HTML-escaped on render, so markup or Markdown would show up literally.
@@ -104,7 +109,25 @@ for (const [chapter, dir] of [['demb', 'embedded'], ['dprot', 'protect']]) {
 const exerciseKeys = [...read('digital/measure/exercises.js').matchAll(/^  '(dmeas-[a-z-]+)': \[/gm)].map(m => m[1]);
 assert.ok(exerciseKeys.length >= 6);
 for (const id of exerciseKeys) assert.ok(lessonIds.has(id), 'exercise group for unknown lesson ' + id);
-assert.ok(D.chapters.every(c => ['pi-loop', 'measure-lab', 'embedded-lab', 'protect-lab'].includes(c.lab)), 'chapter labs are mounted by digital/labs.js');
+assert.ok(D.chapters.every(c => ['pi-loop', 'measure-lab', 'embedded-lab', 'protect-lab', 'loop-lab', 'sync-lab', 'seq-lab', 'fw-lab'].includes(c.lab)), 'chapter labs are mounted by digital/labs.js');
+
+// ---- CH05 to CH08 are declared chapters: parameter labs (digital/shared/param-lab.js) and at least two exercises per lesson
+const declared = {dloop: 'loop', dsync: 'sync', dseq: 'sequence', dfw: 'firmware'}, exerciseIds = new Set();
+for (const m of [await import('../digital/measure/exercises.js'), await import('../digital/embedded/exercises.js'), await import('../digital/protect/exercises.js')]) {
+  for (const ex of Object.values(m.exercises || m.embeddedExercises || m.protectExercises).flat()) { assert.ok(!exerciseIds.has(ex.id), 'exercise id used twice: ' + ex.id); exerciseIds.add(ex.id); }
+}
+let declaredLabs = 0, declaredExercises = 0;
+for (const [chapter, dir] of Object.entries(declared)) {
+  const c = D.chapters.find(x => x.id === chapter), file = SOURCES[D.chapters.indexOf(c)];
+  const r = await checkChapterFiles({config: 'digital-data.js', data: file, dir: 'digital/' + dir, seen: exerciseIds});
+  assert.equal(r.chapter.id, chapter, file + ' holds ' + chapter);
+  assert.deepEqual(Object.keys(r.LABS), expected[chapter], dir + '/labs.js lists every lesson, in order');
+  const {FEATURED} = await import('../digital/' + dir + '/labs.js');
+  assert.ok(Array.isArray(FEATURED) && FEATURED.length >= 1 && FEATURED.length <= 3 && FEATURED.every(k => r.LABS[k]), dir + ' FEATURED names real labs');
+  assert.ok(labs.includes(`lab: '${c.lab}'`), 'digital/labs.js mounts ' + c.lab);
+  assert.ok(existsSync('digital/tests/' + dir + '.test.mjs'), dir + ' has a model test file');
+  declaredLabs += r.labs; declaredExercises += r.exercises;
+}
 
 // ---- entry page loads only files that exist, and the volume is reachable
 const html = read('digital.html');
@@ -174,12 +197,15 @@ assert.equal(findBlocked('a Pro-Be here', probe), 1, 'matcher normalises case, s
 assert.equal(findBlocked('no match', probe), -1);
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'}).split('\n').filter(f => f && !f.startsWith('vendor/') && !f.startsWith('node_modules/') && existsSync(f) && statSync(f).isFile());
 const siteWide = byLength(SITE_WIDE), digitalOnly = byLength(SITE_WIDE.concat(DIGITAL_ONLY));
-const digitalFiles = new Set(['digital.html', 'power-firmware-map.html', 'digital-data.js', ...SOURCES, 'digital-diagrams.js']
+// The stricter list also covers the lower volume: it is written from scratch and must not pick up wording from private notes.
+const lowerFiles = execFileSync('git', ['ls-files', '-co', '--exclude-standard', '--', 'lower.html', 'lower-data.js', 'lower-*-data.js', 'lower/'], {encoding: 'utf8'}).split('\n').filter(Boolean);
+const digitalFiles = new Set(['digital.html', 'power-firmware-map.html', 'digital-data.js', ...SOURCES, 'digital-diagrams.js', 'docs/MATERIAL-INVENTORY.md', ...lowerFiles]
   .concat(readdirSync('digital', {recursive: true}).map(f => 'digital/' + f).filter(f => statSync(f).isFile())));
+assert.ok(lowerFiles.length >= 20, 'lower volume files are scanned: ' + lowerFiles.length);
 for (const f of tracked) {
   if (/\.(png|jpe?g|gif|pdf|woff2?|ttf|ico)$/i.test(f)) continue;
   const at = findBlocked(read(f), digitalFiles.has(f) ? digitalOnly : siteWide);
   assert.equal(at, -1, `${f} contains a blocked employer/product term (normalised offset ${at})`);
 }
 
-console.log(`PASS digital volume contracts: ${D.chapters.length} chapters, ${lessons.length} lessons, ${allTex.length} formulas, ${Object.keys(DIAGRAMS).length} diagrams, ${tracked.length} files guarded`);
+console.log(`PASS digital volume contracts: ${D.chapters.length} chapters, ${lessons.length} lessons, ${allTex.length} formulas, ${Object.keys(DIAGRAMS).length} diagrams, ${declaredLabs} declared labs, ${declaredExercises} declared exercises, ${tracked.length} files guarded`);

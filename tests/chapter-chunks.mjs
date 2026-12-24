@@ -6,7 +6,7 @@ import {cpSync, mkdtempSync, readFileSync, readdirSync, rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {runInNewContext} from 'node:vm';
-import {VOLUMES, buildChapters, loadVolume, splitChapters} from '../scripts/build-chapters.mjs';
+import {VOLUMES, buildChapters, loadVolume, sourceFiles, splitChapters} from '../scripts/build-chapters.mjs';
 
 await import('../learning-core.js');
 const L = globalThis.EE_LEARN;
@@ -88,7 +88,7 @@ try {
     assert.ok(at(v.config) >= 0 && at('chapters/' + v.id + '-index.js') > at(v.config) && at('chapter-loader.js') > at('chapters/' + v.id + '-index.js') && at('app.js') > at('chapter-loader.js'), v.id + ' script order');
     for (const f of D.chapterSources) {
       assert.ok(!scripts.includes(f), v.page + ' must not load ' + f + ' up front');
-      assert.ok(build.includes('"$OUT/' + f + '"'), f + ' is not published');
+      assert.ok(sourceFiles().includes(f), f + ' is listed as a source file, so build-site.sh does not publish it');
     }
     summary.push(v.id + ' ' + lessonCount + ' lessons in ' + files.length + ' files, ' + fromFull.length + ' cards, index ' + Math.round(Buffer.byteLength(JSON.stringify(index)) / 1024) + ' KB of ' + Math.round(Buffer.byteLength(JSON.stringify(full)) / 1024) + ' KB');
   }
@@ -98,6 +98,7 @@ try {
   assert.equal(other.EE_CHAPTERS, undefined);
   assert.match(build, /node scripts\/build-chapters\.mjs/, 'the site package is built with fresh chapter files');
   assert.match(build, /cp -R -- [^\n]*\bchapters\b/, 'chapter files are published');
+  assert.match(build, /build-chapters\.mjs --sources \| while IFS= read -r f; do rm -- "\$OUT\/\$f"; done/, 'the source files are removed from the package');
   assert.match(readFileSync('.gitignore', 'utf8'), /^\/chapters\/$/m, 'generated chapter files are not committed');
   console.log('PASS chapter chunks: ' + summary.join('; '));
 } finally { rmSync(dir, {recursive: true, force: true}); }

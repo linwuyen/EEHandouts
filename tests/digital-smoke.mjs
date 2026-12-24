@@ -31,15 +31,15 @@ try {
   page.on('pageerror', err => errors.push(err.message));
   page.on('console', msg => { if (msg.type() === 'error' && !/favicon/.test(msg.text())) errors.push(msg.text()); });
 
-  await run('home: four chapters, no handout pages, other volumes', async () => {
+  await run('home: eight chapters, no handout pages, other volumes', async () => {
     await go(page, 'digital.html#home');
-    assert.equal(await page.locator('.subject-card').count(), 4);
-    assert.equal(await page.locator('#chapter-nav a').count(), 4);
+    assert.equal(await page.locator('.subject-card').count(), 8);
+    assert.equal(await page.locator('#chapter-nav a').count(), 8);
     const hero = await page.locator('.hero').innerText();
     assert.ok(!hero.includes('講義頁碼'), 'no handout page stat');
     assert.ok(!(await page.locator('.subject-card').first().innerText()).includes('P.'), 'no page range on cards');
-    assert.deepEqual(await page.locator('.volume-panel').evaluateAll(a => a.map(x => x.getAttribute('href'))), ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html']);
-    for (const href of ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html']) assert.equal(await page.locator(`#side-nav a[href="${href}"]`).count(), 1);
+    assert.deepEqual(await page.locator('.volume-panel').evaluateAll(a => a.map(x => x.getAttribute('href'))), ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html', './lower.html']);
+    for (const href of ['./index.html', './middle.html', './advanced.html', './power-firmware-map.html', './lower.html']) assert.equal(await page.locator(`#side-nav a[href="${href}"]`).count(), 1);
     await page.goto(BASE + '/digital.html#slides/all');
     await page.waitForFunction(() => location.hash === '#home');
   });
@@ -49,8 +49,8 @@ try {
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({
     c: c.id, id: l.id, diagrams: (l.sections || []).filter(s => s.diagram).length, interactive: window.EE_INTERACTIVE.has(l.id)
   }))));
-  await run('all 44 lessons: math, diagrams, deep sections and interactive mounts', async () => {
-    assert.equal(lessons.length, 44);
+  await run('all 77 lessons: math, diagrams, deep sections and interactive mounts', async () => {
+    assert.equal(lessons.length, 77);
     for (const l of lessons) {
       await go(page, `digital.html#lesson/${l.c}/${l.id}`);
       await page.waitForFunction(() => document.querySelectorAll('.equation-list').length > 0 && [...document.querySelectorAll('.equation-list')].every(x => x.classList.contains('math-ready') || x.dataset.mathError || x.dataset.mathStyleMissing), null, {timeout: 20000});
@@ -234,7 +234,7 @@ try {
       assert.ok(!(await page.locator('#main-content').innerText()).includes('P.undefined'), r + ' page references');
     }
     await go(page, 'digital.html#path');
-    assert.equal(await page.locator('.path-row').count(), 4);
+    assert.equal(await page.locator('.path-row').count(), 8);
     await go(page, 'digital.html#lesson/dctl/dctl-pi');
     await page.locator('#quick-check .quiz-choice').first().click();
     await go(page, 'digital.html#review');
@@ -331,4 +331,4 @@ try {
   await browser.close();
 }
 if (failures.length) { console.error('FAILED', failures); process.exit(1); }
-console.log('DIGITAL BROWSER PASS: 44 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');
+console.log('DIGITAL BROWSER PASS: 77 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');

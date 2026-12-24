@@ -10,14 +10,16 @@
  *   chapters/<volume>-<chapter>.js  the full lessons and typeset formulas of
  *                                   one chapter
  *
- * Usage: node scripts/build-chapters.mjs */
+ * Usage: node scripts/build-chapters.mjs            build chapters/
+ *        node scripts/build-chapters.mjs --sources  list the source files, which are not published */
 import {mkdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createContext, runInContext} from 'node:vm';
 
 export const VOLUMES = [
-  {id: 'digital', config: 'digital-data.js', page: 'digital.html'}
+  {id: 'digital', config: 'digital-data.js', page: 'digital.html'},
+  {id: 'lower', config: 'lower-data.js', page: 'lower.html'}
 ];
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -81,4 +83,16 @@ export function buildChapters(root = ROOT) {
   return files;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) console.log('Built chapters/: ' + buildChapters() + ' files');
+/** The authored chapter files of every volume: the published site serves chapters/ in their place. */
+export function sourceFiles(root = ROOT) {
+  return VOLUMES.flatMap(volume => {
+    const window = {};
+    runInContext(readFileSync(join(root, volume.config), 'utf8'), createContext({window}), {filename: volume.config});
+    return Array.from(window.EE_DATA.chapterSources);
+  });
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  if (process.argv[2] === '--sources') console.log(sourceFiles().join('\n'));
+  else console.log('Built chapters/: ' + buildChapters() + ' files');
+}

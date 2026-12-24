@@ -8,7 +8,7 @@ import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 
 const BASE=process.env.PLAYWRIGHT_BASE_URL||'http://127.0.0.1:4173';
-const SOURCES=['digital-control-data','digital-measure-data','digital-embedded-data','digital-protect-data'];
+const SOURCES=['digital-control-data','digital-measure-data','digital-embedded-data','digital-protect-data','digital-loop-data','digital-sync-data','digital-sequence-data','digital-firmware-data'];
 const browser=await chromium.launch({headless:true});
 const failures=[];
 async function run(label,fn){
@@ -18,7 +18,7 @@ async function run(label,fn){
 /* A fresh page that records which lesson files it fetched. */
 async function open(ctx,route){
   const page=await ctx.newPage(),fetched=[],errors=[];
-  page.on('request',r=>{const m=r.url().match(/\/(chapters\/[^/?]+|digital-(?:control|measure|embedded|protect)-data)\.js/);if(m)fetched.push(m[1])});
+  page.on('request',r=>{const m=r.url().match(/\/(chapters\/[^/?]+|digital-[a-z]+-data)\.js/);if(m)fetched.push(m[1])});
   page.on('pageerror',err=>errors.push(err.message));
   await page.goto(BASE+'/'+route);
   await page.locator('#main-content h1').first().waitFor({timeout:20000});
@@ -33,8 +33,8 @@ try{
   await run('首頁、學習路徑與知識地圖只下載索引',async()=>{
     const {page,fetched,errors}=await open(ctx,'digital.html#home');
     assert.deepEqual(fetched,['chapters/digital-index']);
-    assert.equal(await page.locator('.subject-card').count(),4);
-    assert.equal(await page.locator('#chapter-nav a').count(),4);
+    assert.equal(await page.locator('.subject-card').count(),8);
+    assert.equal(await page.locator('#chapter-nav a').count(),8);
     await hop(page,'#path','#main-content h1');
     await hop(page,'#map','#main-content h1');
     assert.ok(await page.locator('#main-content svg').count()>0,'the map draws from lesson titles alone');
@@ -76,13 +76,13 @@ try{
     assert.equal(await page.locator('#learn-nav [data-nav="review"] .nav-badge').textContent(),'2');
     assert.deepEqual(fetched,['chapters/digital-index'],'counting due cards needs no chapter file');
     await hop(page,'#review','.review-card .quiz-prompt');
-    assert.equal(fetched.length,5,'review may quote any chapter: '+fetched.join(','));
-    assert.deepEqual(await filled(page),['dctl','dmeas','demb','dprot']);
+    assert.equal(fetched.length,9,'review may quote any chapter: '+fetched.join(','));
+    assert.deepEqual(await filled(page),['dctl','dmeas','demb','dprot','dloop','dsync','dseq','dfw']);
     const want=await page.evaluate(()=>window.EE_DATA.chapters[3].lessons.find(l=>l.id==='dprot-window').quiz.q);
     assert.equal((await page.locator('.review-card .quiz-prompt').textContent()).trim(),want,'the oldest due card shows its real question');
     assert.ok(await page.locator('.review-card .choice, .review-card [data-choice], .review-card button').count()>=3,'and its real choices');
     await hop(page,'#progress','#main-content h1');
-    assert.match(await page.locator('#main-content').textContent(),/全部 101 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 167 張卡/);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>localStorage.removeItem('ee.digital.done.learn'));
     await page.close();
@@ -144,11 +144,22 @@ try{
     await page.goto(BASE+'/digital.html#lesson/demb/demb-ring');
     await page.locator('#main-content [role="alert"]').waitFor();
     assert.match(await page.locator('#main-content [role="alert"]').textContent(),/課程內容沒有載入成功/);
-    assert.equal(await page.locator('#chapter-nav a').count(),4,'the rest of the page keeps working');
+    assert.equal(await page.locator('#chapter-nav a').count(),8,'the rest of the page keeps working');
     block=false;
     await page.locator('button[data-action="retry-guides"]').click();
     await page.locator('.deep-section').first().waitFor();
     assert.ok((await page.locator('#lesson-interactive').count())===1,'the lesson mounts its interactive block after the retry');
+    await page.close();
+  });
+
+  await run('下冊同樣分章：首頁只有索引，課節只下載該章',async()=>{
+    const {page,fetched,errors}=await open(ctx,'lower.html#home');
+    assert.deepEqual(fetched,['chapters/lower-index']);
+    assert.equal(await page.locator('.subject-card').count(),6);
+    await hop(page,'#lesson/inv3/inv3-svpwm','.deep-section');
+    assert.deepEqual(fetched,['chapters/lower-index','chapters/lower-inv3']);
+    await page.locator('#lesson-interactive .practice').waitFor();
+    assert.deepEqual(errors,[]);
     await page.close();
   });
 
@@ -165,16 +176,16 @@ try{
   await run('沒有 chapters/ 的原始碼目錄：改為先載入四個原始檔',async()=>{
     const page=await ctx.newPage(),errors=[],fetched=[];
     page.on('pageerror',err=>errors.push(err.message));
-    page.on('request',r=>{const m=r.url().match(/\/(digital-(?:control|measure|embedded|protect)-data)\.js/);if(m)fetched.push(m[1])});
+    page.on('request',r=>{const m=r.url().match(/\/(digital-[a-z]+-data)\.js/);if(m)fetched.push(m[1])});
     await page.route('**/chapters/**',r=>r.abort());
     for(const f of SOURCES)await page.route('**/'+f+'.js',r=>r.fulfill({contentType:'text/javascript; charset=utf-8',body:readFileSync(f+'.js','utf8')}));
     await page.goto(BASE+'/digital.html#lesson/demb/demb-ring');
     await page.locator('.deep-section').first().waitFor({timeout:20000});
     assert.deepEqual(fetched,SOURCES,'source files load in order');
     assert.equal(await page.evaluate(()=>window.EE_CHAPTERS.chunked),false);
-    assert.equal(await page.locator('#chapter-nav a').count(),4);
+    assert.equal(await page.locator('#chapter-nav a').count(),8);
     await hop(page,'#progress','#main-content h1');
-    assert.match(await page.locator('#main-content').textContent(),/全部 101 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 167 張卡/);
     assert.deepEqual(errors,[]);
     await page.close();
   });

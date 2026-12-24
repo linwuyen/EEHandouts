@@ -1,5 +1,6 @@
 /* EE Handouts · 數位控制與量測：分冊設定。
- * 四章內容在 digital-control-data.js（CH01 數位控制迴路）、digital-measure-data.js（CH02 量測鏈與校正）、digital-embedded-data.js（CH03 韌體實作）與 digital-protect-data.js（CH04 感測、保護與輸出控制）。
+ * 八章內容各在一個檔案（見 chapterSources）：CH01 數位控制迴路、CH02 量測鏈與校正、CH03 韌體實作、CH04 感測、保護與輸出控制、
+ * CH05 多迴路與限制、CH06 並聯、同步與波形、CH07 順序、狀態與故障、CH08 韌體工程。
  * 這一冊沒有講義頁碼（noPages）；所有例子都是教學虛構，模型不代表任何實機。 */
 window.EE_DATA = {
   version: '2026-12-21',
@@ -10,11 +11,12 @@ window.EE_DATA = {
   source: '通用教學內容（不對應講義頁碼）',
   heroKicker: 'DIGITAL CONTROL · MEASUREMENT',
   heroTitle: '把控制迴路與量測鏈，先算清楚再相信。',
-  heroDescription: '從取樣時間、離散 PI、Bode 與延遲，到 ADC 量測、分段校正、RMS 與功率，再到封包、DMA、多核心、記憶體與上電。例子都是教學虛構，模型不代表任何實機。',
+  heroDescription: '從取樣時間、離散 PI、Bode 與延遲，到 ADC 量測、分段校正、RMS 與功率，再到封包、DMA、多核心、記憶體與上電，以及多迴路、並聯同步、系統狀態與韌體工程。例子都是教學虛構，模型不代表任何實機。',
   interactiveIntro: '先猜結果，再調整參數觀察；所有數值由本頁的教學模型即時計算，不是實機量測。',
   chapters: [],
   // Each file adds one chapter. The published page loads them one chapter at a time (chapter-loader.js).
-  chapterSources: ['digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js'],
+  chapterSources: ['digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js',
+    'digital-loop-data.js', 'digital-sync-data.js', 'digital-sequence-data.js', 'digital-firmware-data.js'],
   slideTitles: {}
 };
 window.EE_MATH = window.EE_MATH || {};

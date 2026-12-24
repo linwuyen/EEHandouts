@@ -147,6 +147,18 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 - 開放題：課節可帶 `open: [{id, q, hint, keys, a}]`。`learning-core.js` 把每題轉成 `open:<課節>:<題>` 卡片（`kind: 'open'`），`learning-views.js` 的 `openSection` 在課節頁顯示作答區，`#review` 也用同樣的「寫答案 → 對照要點 → 自評」流程。寫的答案不儲存；只有自評進入間隔複習。題目的 `id` 一經發布就不要改，否則複習紀錄會對不上。
 - 內容規則：例子一律寫成教學虛構，並保持數字自洽；不引用任何產品、公司程式碼、檔名或內部文件。
 
+- 第 5 到 8 章（`digital-loop-data.js`、`digital-sync-data.js`、`digital-sequence-data.js`、`digital-firmware-data.js`）是「宣告式」章節：每章一個目錄（`digital/loop/`、`sync/`、`sequence/`、`firmware/`），內有 `model.js`（純函式）、`labs.js`（`LABS`：課節 id → 圖解宣告或 `null`；`FEATURED`：章節頁並排的圖解）與 `exercises.js`（`exercises`）。畫面由 `digital/shared/param-lab.js` 依宣告產生，`digital/shared/chapters.js` 負責掛到課節頁與章節頁，`digital/shared/practice.js` 與 `answers.js` 是練習題的畫面與判分。
+- 寫新章節時先跑 `node scripts/check-chapter.mjs <分冊設定檔> <資料檔> <目錄>`：檢查欄位、TeX、表格欄數、選項長度、每個圖解在整個參數範圍內沒有壞掉的數字（`sweepLab`），以及每節至少兩題練習。規則本身在 `tests/helpers/chapter-contract.mjs`，`tests/digital-contracts.mjs` 與 `tests/lower-contracts.mjs` 用的是同一份。
+- 模型測試（`digital/tests/<章>.test.mjs`、`lower/tests/<章>.test.mjs`）要有手算值：每一題計算題的答案都和手寫的數字比對，不能只是再呼叫同一個函式。
+
+## 下冊（lower.html）
+
+- `lower.html` 與數位分冊用同一套外殼。`lower-data.js` 設定 `volume: 'lower'`、`noPages: true`、`progressKey: 'ee.lower.done'`，並在 `chapterSources` 列出六個章節檔（`lower-pfc-data.js`、`lower-inv1-data.js`、`lower-inv3-data.js`、`lower-mlv-data.js`、`lower-pv-data.js`、`lower-res-data.js`）。發布時同樣分章載入（`chapters/lower-*.js`）。
+- 每章一個目錄 `lower/<章>/`（`model.js`、`labs.js`、`exercises.js`），格式與數位分冊第 5 到 8 章相同；入口是 `lower/labs.js`。練習題的答對紀錄與數位分冊共用 `ee.digital.exercises`（題目 id 全站唯一，`tests/lower-contracts.mjs` 會檢查不重複）。
+- 內容規則：依課程大綱用自己的話重寫，不放原講義的頁面、圖片或句子；例子的數字是為了說明而設計的。提到標準時只寫名稱與概念，限值以標準原文為準。
+- 測試：`tests/lower-models.mjs`（執行 `lower/tests/*.test.mjs`）、`tests/lower-contracts.mjs`（資料結構、圖解、練習、導覽入口、發布清單）、`tests/lower-smoke.mjs`（Chromium 逐節開啟）。
+- 課節 id 一經發布就不要改（學習進度與複習卡都以它為鍵）；兩個合約測試都把目前的 id 順序寫死。
+
 ## 電源韌體全圖（power-firmware-map.html）
 
 - 單一檔案，樣式、資料與程式都在頁內，不載入 `app.js`；只共用 `ee.theme`。架構、情況與步驟都是頁內資料，新增一種架構不需要改繪圖程式。

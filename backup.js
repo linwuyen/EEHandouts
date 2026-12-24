@@ -13,7 +13,7 @@
   // Raw export of workbench/records.html: same key → raw string layout.
   var RAW_FORMAT = 'eehandouts-raw-storage-backup-v1';
   var MAX_BYTES = 20 * 1024 * 1024;
-  var VOLUMES = [['ee.done', '上冊'], ['ee.middle.done', '中冊'], ['ee.digital.done', '數位控制與量測']];
+  var VOLUMES = [['ee.done', '上冊'], ['ee.middle.done', '中冊'], ['ee.digital.done', '數位控制與量測'], ['ee.lower.done', '下冊']];
   var EXERCISES = 'ee.digital.exercises';
   var WORKBENCH = /^(circuit-learning-state-v\d+|circuit-core-flow-v\d+|opamp-dc-reasoning-trainer-v\d+)$/;
 
@@ -26,7 +26,7 @@
       if (key === VOLUMES[i][0]) return { kind: 'done', label: VOLUMES[i][1] + '：已完成課節' };
       if (key === VOLUMES[i][0] + '.learn') return { kind: 'learn', label: VOLUMES[i][1] + '：複習卡、筆記與測驗' };
     }
-    if (key === EXERCISES) return { kind: 'exercises', label: '數位控制與量測：動手練習' };
+    if (key === EXERCISES) return { kind: 'exercises', label: '數位控制與量測、下冊：動手練習' };
     if (WORKBENCH.test(key)) return { kind: 'workbench', label: 'workbench：' + key };
     return null;
   }

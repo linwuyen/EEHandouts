@@ -55,9 +55,14 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
 // Choice wording must not give the answer away: a correct choice that is clearly the
 // longest is a cue learners can use without knowing the topic.
 {
-  const root={};
-  for(const f of ['digital-data.js','digital-control-data.js','digital-measure-data.js','digital-embedded-data.js','digital-protect-data.js'])runInNewContext(readFileSync(f,'utf8'),{window:root});
-  for(const [name,course] of [['upper',upper],['middle',middle],['digital',root.EE_DATA]]){
+  // Volumes that list chapterSources (digital, lower) are read the way the page reads them: config first, then each chapter file.
+  const chaptered=config=>{
+    const root={};
+    runInNewContext(readFileSync(config,'utf8'),{window:root});
+    for(const f of Array.from(root.EE_DATA.chapterSources))runInNewContext(readFileSync(f,'utf8'),{window:root});
+    return root.EE_DATA;
+  };
+  for(const [name,course] of [['upper',upper],['middle',middle],['digital',chaptered('digital-data.js')],['lower',chaptered('lower-data.js')]]){
     const longest=[];let total=0;
     for(const {id,quiz} of course.chapters.flatMap(c=>c.lessons)){
       total++;
