@@ -126,3 +126,17 @@ a.adder-row:hover{border-color:var(--accent)}
 #backup-file{max-width:100%}
 #backup-preview{margin-top:18px}
 .backup-page .btn:disabled{opacity:.5;cursor:not-allowed}
+/* 開放題：寫答案 → 對照要點 → 自評 */
+.open-item{margin:16px 0;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--paper-2)}
+.open-q{margin:0 0 8px;line-height:1.8}
+.open-hint{margin:6px 0 10px}
+.open-hint summary{cursor:pointer;color:var(--muted);min-height:32px}
+.open-hint p{margin:6px 0 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--paper);border-radius:0 8px 8px 0}
+.open-label{display:block;font-weight:700;margin:12px 0 6px}
+.open-text{width:100%;box-sizing:border-box;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--text);font:inherit;font-size:16px;line-height:1.7;resize:vertical}
+.open-text[readonly]{opacity:.75}
+.open-actions{margin-top:10px}
+.open-mine,.open-keys{margin:14px 0 0;padding:12px 14px;border-radius:8px;background:var(--paper);border:1px solid var(--line)}
+.open-mine p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.open-keys ul{margin:6px 0 0;padding-left:1.3em;line-height:1.8}
+.open-result .review-answer p,.review-open .review-answer p{margin:6px 0 0;white-space:pre-line}

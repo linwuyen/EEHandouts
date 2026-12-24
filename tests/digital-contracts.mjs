@@ -113,6 +113,23 @@ assert.ok(read('learning-views.js').includes("'digital.html'"), 'learning path l
 assert.ok(read('README.md').includes('digital.html'), 'README documents the volume');
 for (const asset of ['digital.html', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js', 'power-firmware-map.html', 'digital/labs.js']) assert.ok(read('scripts/check-published-head.sh').includes(asset), 'post-deploy check covers ' + asset);
 
+// ---- open questions: write an answer, compare with key points, self-grade (learning-core kind 'open')
+const openItems = [];
+for (const c of D.chapters) for (const l of c.lessons) {
+  if (l.open === undefined) continue;
+  assert.ok(Array.isArray(l.open) && l.open.length > 0, `${l.id}.open must be a non-empty list`);
+  const ids = new Set();
+  for (const o of l.open) {
+    assert.ok(/^[a-z0-9-]+$/.test(o.id) && !ids.has(o.id), `${l.id} open id ${o.id} must be a unique slug`);
+    ids.add(o.id);
+    for (const k of ['q', 'hint', 'a']) assert.ok(typeof o[k] === 'string' && o[k].trim().length >= 10, `${l.id}:${o.id}.${k}`);
+    assert.ok(Array.isArray(o.keys) && o.keys.length >= 3 && o.keys.every(k => typeof k === 'string' && k.trim()), `${l.id}:${o.id} needs at least 3 key points`);
+    openItems.push(l.id + ':' + o.id);
+  }
+}
+assert.equal(openItems.length, 13, 'open question count (update README when it changes)');
+assert.ok(read('README.md').includes('13 題開放題'), 'README documents the open questions');
+
 // ---- employer/product material must not reach the public site
 // The blocked terms (employer and product names, private-repository commit prefixes, board part
 // numbers and firmware-study wording) are stored only as rolling-hash fingerprints, so this public
