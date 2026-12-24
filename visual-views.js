@@ -26,7 +26,9 @@
     digital: [
       ['dctl-timing', 'dmeas-pipeline'], ['dmeas-accumulate', 'dctl-feedback'], ['dmeas-calibration', 'dctl-feedback'],
       ['dmeas-branch', 'dctl-feedback'], ['dmeas-power', 'dctl-feedback'], ['dctl-verification', 'dmeas-evidence'],
-      ['dctl-iir', 'dctl-lab-delay'], ['dctl-pi', 'dctl-lab-time']
+      ['dctl-iir', 'dctl-lab-delay'], ['dctl-pi', 'dctl-lab-time'],
+      ['dmeas-pipeline', 'demb-dma'], ['dmeas-calibration', 'demb-output-cal'], ['dctl-dds', 'demb-wave-core'],
+      ['dctl-protection', 'demb-bringup'], ['dmeas-evidence', 'demb-bench']
     ]
   };
   // Upper-volume lessons a middle-volume lesson builds on: [middle lesson, upper chapter, upper lesson].
