@@ -86,6 +86,13 @@
 
 上冊講義的逐頁原文已自本 repository 與其 Git 歷史移除。網站只保留自行撰寫的導讀、摘要與互動模型；講義原圖與原文請以自己持有的 PDF 在本機瀏覽器載入（不會上傳）。
 
+## 授權
+
+- **程式**（JavaScript、HTML、CSS、建置與測試腳本）：MIT，見 [LICENSE](./LICENSE)。
+- **教學內容**（課文、逐頁導讀、例題、測驗題、公式說明、圖解與其中的文字，不論放在哪個檔案）：[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hant)，全文見 [LICENSE-CONTENT](./LICENSE-CONTENT)。可以非商業轉用與改作，須標示出處（EE Handouts 與本 repository 的網址），並以相同條款分享。
+- 同一個檔案同時有程式與教學文字時（例如 `data.js`），程式部分依 MIT，教學文字依 CC BY-NC-SA 4.0。
+- **不在上述授權內**：`vendor/` 的第三方軟體，以及建置時下載的 PDF.js 與 @yowasp/clang，依各自的授權（見 `vendor/katex/LICENSE`、`vendor/clang-licenses/`）；原講義的原文與原圖不在本 repository，也不因本授權而開放。
+
 ## 開發、驗證與修訂紀錄
 
 - [docs/DEVELOPMENT.md](./docs/DEVELOPMENT.md)：本機執行、GitHub Pages 發布、測試、PDF 對照、檔案結構、模型範圍與限制、進階實驗室。

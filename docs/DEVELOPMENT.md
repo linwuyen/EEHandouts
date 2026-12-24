@@ -3,7 +3,7 @@
 學習者請看 [README](../README.md)。本文件是從原 README 移出的開發、部署與模型範圍說明，內容未改寫；新增的學習迴路與測試工具說明在最後兩節。
 
 ## 使用方式
-直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。
+直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。還沒執行過 `node scripts/build-guides.mjs`（或 `bash scripts/build-site.sh`）時沒有 `guides/`，網站會改在背景載入整份 `*-page-guides.js`，功能相同。
 
 ### GitHub Pages（驗證後發布）
 
@@ -66,6 +66,10 @@ npm test
 - `styles.css`：響應式視覺設計
 - `data.js`：七章課程與講義頁碼資料
 - `app.js`：導航、搜尋、測驗、學習進度和 KaTeX 公式插入
+- `escape-html.js`：全站唯一的 HTML 跳脫函式 `EE_ESC`；組字串輸出 HTML 的腳本都用它，各頁最先載入
+- `upper-page-guides.js`、`middle-page-guides.js`：逐頁導讀的原始檔，只在這裡編輯。網頁不直接載入它們
+- `scripts/build-guides.mjs`：把逐頁導讀切成 `guides/<冊>-<章>.js` 與 `guides/<冊>-index.js`（產生檔，不提交；`build-site.sh` 會執行）
+- `guide-loader.js`：依路由下載需要的章節（`EE_GUIDES.ensure`）；索引內的卡片骨架讓複習卡在導讀下載前就存在
 - `formula-math.js`：上冊／中冊經人工編寫並分段呈現的數學式資料
 - `labs.js`：七個互動實驗與數學模型
 - `interactive-lessons.js`：72 節的研究題、47 種可重用模型及同步波形（上冊／中冊共用）

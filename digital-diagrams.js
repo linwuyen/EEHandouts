@@ -14,7 +14,7 @@
     pipeline: { title: '量測鏈的五個站點', description: 'ADC 同步取樣電壓與電流，DMA 依序寫進環形暫存區；CPU 讀出後逐筆解碼與校正，累加一個窗口的統計量再結算，最後把數值連同有效性、失效原因與校正 generation 一起發布。' }
   };
   var INK = '#304950', GREEN = '#397966', ORANGE = '#c76a43', MUTED = '#7e9397';
-  function esc(v) { return String(v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  var esc = window.EE_ESC;
 
   function draw(name, uid) {
     var info = INFO[name];
