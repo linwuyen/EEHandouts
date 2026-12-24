@@ -67,6 +67,7 @@ npm test
 - `data.js`：七章課程與講義頁碼資料
 - `app.js`：導航、搜尋、測驗、學習進度和 KaTeX 公式插入
 - `escape-html.js`：全站唯一的 HTML 跳脫函式 `EE_ESC`；組字串輸出 HTML 的腳本都用它，各頁最先載入
+- 字級：CSS 的字級一律寫成 `calc(Npx*var(--fs))`，倍率 `--fs` 定義在 `styles.css` 的 `:root`。SVG 圖表內的文字（座標軸、元件標籤）跟著 viewBox 縮放，不乘倍率；`@media print` 內倍率為 1
 - `upper-page-guides.js`、`middle-page-guides.js`：逐頁導讀的原始檔，只在這裡編輯。網頁不直接載入它們
 - `scripts/build-guides.mjs`：把逐頁導讀切成 `guides/<冊>-<章>.js` 與 `guides/<冊>-index.js`（產生檔，不提交；`build-site.sh` 會執行）
 - `guide-loader.js`：依路由下載需要的章節（`EE_GUIDES.ensure`）；索引內的卡片骨架讓複習卡在導讀下載前就存在
