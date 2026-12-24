@@ -3,7 +3,7 @@
 學習者請看 [README](../README.md)。本文件是從原 README 移出的開發、部署與模型範圍說明，內容未改寫；新增的學習迴路與測試工具說明在最後兩節。
 
 ## 使用方式
-直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。
+直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。還沒執行過 `node scripts/build-guides.mjs`（或 `bash scripts/build-site.sh`）時沒有 `guides/`，網站會改在背景載入整份 `*-page-guides.js`，功能相同。
 
 ### GitHub Pages（驗證後發布）
 
@@ -66,6 +66,11 @@ npm test
 - `styles.css`：響應式視覺設計
 - `data.js`：七章課程與講義頁碼資料
 - `app.js`：導航、搜尋、測驗、學習進度和 KaTeX 公式插入
+- `escape-html.js`：全站唯一的 HTML 跳脫函式 `EE_ESC`；組字串輸出 HTML 的腳本都用它，各頁最先載入
+- 字級：CSS 的字級一律寫成 `calc(Npx*var(--fs))`，倍率 `--fs` 定義在 `styles.css` 的 `:root`。SVG 圖表內的文字（座標軸、元件標籤）跟著 viewBox 縮放，不乘倍率；`@media print` 內倍率為 1
+- `upper-page-guides.js`、`middle-page-guides.js`：逐頁導讀的原始檔，只在這裡編輯。網頁不直接載入它們
+- `scripts/build-guides.mjs`：把逐頁導讀切成 `guides/<冊>-<章>.js` 與 `guides/<冊>-index.js`（產生檔，不提交；`build-site.sh` 會執行）
+- `guide-loader.js`：依路由下載需要的章節（`EE_GUIDES.ensure`）；索引內的卡片骨架讓複習卡在導讀下載前就存在
 - `formula-math.js`：上冊／中冊經人工編寫並分段呈現的數學式資料
 - `labs.js`：七個互動實驗與數學模型
 - `interactive-lessons.js`：72 節的研究題、47 種可重用模型及同步波形（上冊／中冊共用）
@@ -135,10 +140,16 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 ## 數位控制與量測分冊（digital.html）
 
 - `digital.html` 使用同一套 `app.js`、`learning-core.js`、`learning-views.js`、`visual-views.js` 與樣式。`digital-data.js` 設定 `volume: 'digital'`、`noPages: true`（沒有講義頁碼，`app.js` 會隱藏頁碼、講義索引與 `#slide` 路由）。
-- 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
-- 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
+- 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）、`digital-embedded-data.js`（CH03，18 節）、`digital-protect-data.js`（CH04，7 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
+- 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題；`digital/embedded/` 與 `digital/protect/` 是韌體實作章、感測保護章的模型（`model.js`）、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
 - 測試：`tests/digital-models.mjs` 執行 `digital/tests/*.test.mjs`（解析解、ZOH、條件積分、頻域與極點、校正、RMS 合併、練習題手算答案）；`tests/digital-contracts.mjs` 檢查資料結構、課節與實驗連結、導覽入口，並阻擋雇主或產品相關名稱進入網站；`tests/digital-smoke.mjs` 在 Chromium 逐節開啟、確認公式排版、互動、搜尋、學習迴路與 390 px 手機版。
+- 開放題：課節可帶 `open: [{id, q, hint, keys, a}]`。`learning-core.js` 把每題轉成 `open:<課節>:<題>` 卡片（`kind: 'open'`），`learning-views.js` 的 `openSection` 在課節頁顯示作答區，`#review` 也用同樣的「寫答案 → 對照要點 → 自評」流程。寫的答案不儲存；只有自評進入間隔複習。題目的 `id` 一經發布就不要改，否則複習紀錄會對不上。
 - 內容規則：例子一律寫成教學虛構，並保持數字自洽；不引用任何產品、公司程式碼、檔名或內部文件。
+
+## 電源韌體全圖（power-firmware-map.html）
+
+- 單一檔案，樣式、資料與程式都在頁內，不載入 `app.js`；只共用 `ee.theme`。架構、情況與步驟都是頁內資料，新增一種架構不需要改繪圖程式。
+- `tests/firmware-map-smoke.mjs` 走完每個架構、情況與步驟，檢查文字、版面寬度與各冊入口。
 
 ## 測試工具
 
