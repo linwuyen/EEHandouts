@@ -56,7 +56,7 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
 // longest is a cue learners can use without knowing the topic.
 {
   const root={};
-  for(const f of ['digital-data.js','digital-control-data.js','digital-measure-data.js'])runInNewContext(readFileSync(f,'utf8'),{window:root});
+  for(const f of ['digital-data.js','digital-control-data.js','digital-measure-data.js','digital-embedded-data.js','digital-protect-data.js'])runInNewContext(readFileSync(f,'utf8'),{window:root});
   for(const [name,course] of [['upper',upper],['middle',middle],['digital',root.EE_DATA]]){
     const longest=[];let total=0;
     for(const {id,quiz} of course.chapters.flatMap(c=>c.lessons)){

@@ -111,4 +111,17 @@ const readingCards=midCards.filter(c=>c.kind==='reading');
 assert.equal(readingCards.length,Object.keys(mid.EE_DATA.readings).length);
 assert.ok(readingCards.every(c=>/^sec-\d+$/.test(c.chapter)),'every R2 reading card belongs to a section');
 
-console.log('PASS learning core:',JSON.stringify({upper:upperCards.length,middle:midCards.length,readings:readingCards.length}));
+const dig=load(['digital-data.js','digital-control-data.js','digital-measure-data.js']);
+const digCards=L.buildCards(dig.EE_DATA,{},{});
+const openCards=digCards.filter(c=>c.kind==='open');
+assert.equal(openCards.length,13,'digital open-question cards');
+assert.equal(L.KIND_LABELS.open,'開放題');
+assert.equal(new Set(digCards.map(c=>c.id)).size,digCards.length,'unique digital card ids');
+openCards.forEach(c=>{
+  assert.ok(/^open:[a-z-]+:[a-z0-9-]+$/.test(c.id),c.id);
+  assert.ok(c.front&&c.back&&c.lesson&&c.chapter&&c.keys.length>=3,'open card fields: '+c.id);
+});
+// Malformed items are skipped instead of producing empty cards.
+assert.equal(L.buildCards({chapters:[{id:'x',lessons:[{id:'y',open:[{id:'a',q:'',a:'b'},null,{q:'q',a:'a'}]}]}]},{},{}).filter(c=>c.kind==='open').length,0);
+
+console.log('PASS learning core:',JSON.stringify({upper:upperCards.length,middle:midCards.length,readings:readingCards.length,digitalOpen:openCards.length}));

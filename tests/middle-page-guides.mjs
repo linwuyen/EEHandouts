@@ -49,10 +49,10 @@ for(const p of pages){
   if(g.phases)assert.ok(Math.abs(g.phases.reduce((n,s)=>n+s.pct,0)-100)<.0001,'P.'+p+' time fractions must total 100%');
 }
 const middleHtml=readFileSync('middle.html','utf8'),upperHtml=readFileSync('index.html','utf8'),app=readFileSync('app.js','utf8');
-assert.ok(middleHtml.includes('src="./middle-page-guides.js"'),'Middle guide source missing');
-assert.ok(middleHtml.indexOf('middle-page-guides.js')<middleHtml.indexOf('app.js'),'Guide script must precede app');
+assert.ok(middleHtml.includes('src="./guides/middle-index.js"')&&middleHtml.includes('src="./guide-loader.js"'),'Middle guide index and loader missing');
+assert.ok(middleHtml.indexOf('guides/middle-index.js')<middleHtml.indexOf('guide-loader.js')&&middleHtml.indexOf('guide-loader.js')<middleHtml.indexOf('src="./app.js"'),'Guide index, then loader, then app');
 assert.ok(middleHtml.includes('href="./middle-page-guides.css"'),'Guide stylesheet missing');
-assert.ok(!upperHtml.includes('middle-page-guides.js'),'Upper must not import middle guide data');
+assert.ok(!upperHtml.includes('middle-page-guides.js')&&!upperHtml.includes('guides/middle-'),'Upper must not import middle guide data');
 assert.ok(app.includes('pageGuide(p)')&&app.includes('typesetPageGuide()'),'Page routes and math fallback must mount');
 assert.ok(app.includes('guideSearchText(p)'),'Deep guide must participate in search');
 function near(actual,expected,eps,label){assert.ok(Number.isFinite(actual)&&Math.abs(actual-expected)<eps,label+': '+actual+' expected '+expected);}
