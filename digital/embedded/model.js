@@ -180,3 +180,60 @@ export function flashWrite(memory, address, data, { page, split }) {
   }
   return { memory: next, programs: parts.length };
 }
+
+/** SPI 從機：第 k 筆收到問題 k，同時送出佇列最前面的答案。答案晚於下一筆開始才放好，就會留給再下一筆。
+ *  stallUs 是第 3 筆收完後，主迴圈被別的工作占住的時間。recover 開啟時，主機發現編號不對就停一段時間，從機清空佇列重來。 */
+export const SPI_FRAME_US = 6;
+export function spiExchange({ gapUs, serviceUs, stallUs, recover, count = 10, silenceUs = 60 }) {
+  const rows = [], pending = [];
+  let queue = [0], start = 0, freeAt = 0, resumed = false;
+  for (let k = 1; k <= count; k++) {
+    while (pending.length && pending[0].ready < start - 1e-9) queue.push(pending.shift().id);
+    const got = queue.length ? queue.shift() : null;
+    const expected = resumed || k === 1 ? 0 : k - 1;
+    const ok = got === expected;
+    rows.push({ k, start, got, expected, ok });
+    const end = start + SPI_FRAME_US;
+    const ready = Math.max(end + (k === 3 ? stallUs : 0), freeAt) + serviceUs;
+    freeAt = ready;
+    pending.push({ id: k, ready });
+    resumed = false;
+    start = end + gapUs;
+    if (recover && !ok) {
+      start = Math.max(end, freeAt) + silenceUs;
+      pending.length = 0; queue = [0]; freeAt = start; resumed = true;
+    }
+  }
+  return { rows, wrong: rows.filter((r) => !r.ok).length, tailWrong: !rows.at(-1).ok };
+}
+
+/** DMA 接力組一包 12 字：第 4–6 字是本機的位置。method：copy 先整包後覆蓋、reverse 順序相反、pieces 分段不重疊。 */
+export const CHAIN_WORDS = 12, CHAIN_LOCAL = [4, 6];
+export function dmaChain({ arriveUs, triggerUs, method }) {
+  const upstream = triggerUs > arriveUs ? 'new' : 'old';
+  return Array.from({ length: CHAIN_WORDS }, (_, i) =>
+    i >= CHAIN_LOCAL[0] && i <= CHAIN_LOCAL[1] ? (method === 'reverse' ? 'wrong' : 'local') : upstream);
+}
+export const dmaCycles = (words) => 3 * words + 1;
+/** 輪流制仲裁：busy 為正在服務的通道（0 表示閒置），回傳 pending 依序被服務的順序。 */
+export function dmaOrder(busy, pending) {
+  const rank = (ch) => (ch > busy ? ch - busy : ch - busy + 6);
+  return [...pending].sort((a, b) => rank(a) - rank(b));
+}
+
+/** 主迴圈長工作切段。 */
+export function sliceLoop({ total, itemUs, otherUs, chunk }) {
+  const pieceUs = chunk * itemUs, loopUs = pieceUs + otherUs, laps = Math.ceil(total / chunk);
+  return { pieceUs, loopUs, laps, totalUs: laps * loopUs };
+}
+
+/** 週期傳送：每筆在開始那一刻取走緩衝值。寫入新值並清旗標後，等第 wait 次完成。 */
+export const APPLY_PERIOD_US = 32, APPLY_SEND_US = 5;
+export function applyMoment({ writeUs, wait, count = 5 }) {
+  const frames = Array.from({ length: count }, (_, k) => {
+    const start = k * APPLY_PERIOD_US;
+    return { start, end: start + APPLY_SEND_US, fresh: start > writeUs };
+  });
+  const seen = frames.filter((f) => f.end > writeUs)[wait - 1];
+  return { frames, effectiveUs: frames.find((f) => f.fresh).start, believeUs: seen.end, fresh: seen.fresh };
+}

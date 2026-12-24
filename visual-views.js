@@ -29,7 +29,10 @@
       ['dctl-iir', 'dctl-lab-delay'], ['dctl-pi', 'dctl-lab-time'],
       ['dmeas-pipeline', 'demb-dma'], ['dmeas-calibration', 'demb-output-cal'], ['dctl-dds', 'demb-wave-core'],
       ['dctl-protection', 'demb-bringup'], ['dmeas-evidence', 'demb-bench'],
-      ['demb-packet', 'demb-fast-link'], ['demb-multicore', 'demb-ring'], ['demb-packet', 'demb-flash'], ['dctl-timing', 'demb-hrpwm']
+      ['demb-packet', 'demb-fast-link'], ['demb-multicore', 'demb-ring'], ['demb-packet', 'demb-flash'], ['dctl-timing', 'demb-hrpwm'],
+      ['dmeas-calibration', 'dprot-sense'], ['dctl-feedback', 'dprot-remote'], ['demb-bringup', 'dprot-logic'],
+      ['dprot-sense', 'dprot-window'], ['dctl-protection', 'dprot-believe'], ['dprot-window', 'dprot-believe'],
+      ['demb-wave-core', 'dprot-ramp'], ['demb-done', 'dprot-ramp'], ['demb-done', 'dprot-fan']
     ]
   };
   // Upper-volume lessons a middle-volume lesson builds on: [middle lesson, upper chapter, upper lesson].

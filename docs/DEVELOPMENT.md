@@ -140,8 +140,8 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 ## 數位控制與量測分冊（digital.html）
 
 - `digital.html` 使用同一套 `app.js`、`learning-core.js`、`learning-views.js`、`visual-views.js` 與樣式。`digital-data.js` 設定 `volume: 'digital'`、`noPages: true`（沒有講義頁碼，`app.js` 會隱藏頁碼、講義索引與 `#slide` 路由）。
-- 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）、`digital-embedded-data.js`（CH03，14 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
-- 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題；`digital/embedded/` 是韌體實作章的模型（`model.js`）、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
+- 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）、`digital-embedded-data.js`（CH03，18 節）、`digital-protect-data.js`（CH04，7 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
+- 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題；`digital/embedded/` 與 `digital/protect/` 是韌體實作章、感測保護章的模型（`model.js`）、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
 - 測試：`tests/digital-models.mjs` 執行 `digital/tests/*.test.mjs`（解析解、ZOH、條件積分、頻域與極點、校正、RMS 合併、練習題手算答案）；`tests/digital-contracts.mjs` 檢查資料結構、課節與實驗連結、導覽入口，並阻擋雇主或產品相關名稱進入網站；`tests/digital-smoke.mjs` 在 Chromium 逐節開啟、確認公式排版、互動、搜尋、學習迴路與 390 px 手機版。
 - 內容規則：例子一律寫成教學虛構，並保持數字自洽；不引用任何產品、公司程式碼、檔名或內部文件。
 

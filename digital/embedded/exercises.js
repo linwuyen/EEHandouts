@@ -1,6 +1,6 @@
 // 韌體實作章的練習題，格式與判分同 digital/measure/exercises.js。數值都是教學虛構。
 // digital/tests/embedded.test.mjs 以手算值獨立核對。
-import { bufferBudget, minCycles, acquisition, linkFrame, pageChunks } from './model.js';
+import { bufferBudget, minCycles, acquisition, linkFrame, pageChunks, dmaCycles, sliceLoop, applyMoment } from './model.js';
 
 export const embeddedExercises = {
   'demb-packet': [
@@ -27,6 +27,23 @@ export const embeddedExercises = {
       hint: '先算每字時間 16 ÷ 10 MHz。', explanation: '每字 1.6 µs，100 字就是 160 µs。最慢的一次也要小於它。',
     },
   ],
+  'demb-dma-chain': [
+    {
+      id: 'emb-chain-time', type: 'number', unit: 'µs', answer: dmaCycles(40) / 110, tolerance: 0.01,
+      prompt: 'DMA 時脈 110 MHz，搬一字要 3 個週期，每批開頭多 1 個週期。一批搬 <b>40</b> 個字要多久？',
+      hint: '先算總週期數，再除以時脈。', explanation: '3 × 40 + 1 = 121 個週期，121 ÷ 110 MHz = 1.1 µs。這是沒有別人搶匯流排時的時間。',
+    },
+    {
+      id: 'emb-chain-order', type: 'choice',
+      prompt: '輪流制的 DMA 正在搬通道 2，這時通道 1 和通道 4 同時觸發。接下來誰先？',
+      options: [
+        { text: '通道 1，因為編號最小', correct: false },
+        { text: '通道 4，因為從通道 2 往後輪先遇到它', correct: true },
+        { text: '兩個通道各搬一字，輪流進行', correct: false },
+      ],
+      explanation: '輪流制從正在服務的通道往後找：3、4、5、6、1。通道 4 先，通道 1 後。',
+    },
+  ],
   'demb-link-debug': [
     {
       id: 'emb-link-time', type: 'number', unit: 'ms', answer: 20 * 11 / 19200 * 1000, tolerance: 0.05,
@@ -42,6 +59,23 @@ export const embeddedExercises = {
         { text: 'CRC 的高低位元組順序', correct: false },
       ],
       explanation: '前三站都動了，表示板子有收到、看懂，也送出去了。剩下最後一站：回程線路和電腦端。',
+    },
+  ],
+  'demb-spi-slave': [
+    {
+      id: 'emb-spi-gap', type: 'number', unit: 'µs', answer: 14 + 4 + 5, tolerance: 0.1,
+      prompt: '主迴圈最久 <b>14 µs</b> 才輪到通訊，處理並放好答案要 4 µs，另外想留 5 µs 餘裕。兩筆之間的空檔要設多少？',
+      hint: '最壞等待 + 處理 + 餘裕。', explanation: '14 + 4 + 5 = 23 µs。用最壞情況算，不用平均。',
+    },
+    {
+      id: 'emb-spi-shift', type: 'choice',
+      prompt: '從機看不懂某一個問題，於是什麼都沒有放進送出緩衝。接下來會怎樣？',
+      options: [
+        { text: '只有那一題沒有答案，下一題照常', correct: false },
+        { text: '送出和收到的筆數不再相等，答案可能對錯題', correct: true },
+        { text: '主機會自動等到從機放好答案', correct: false },
+      ],
+      explanation: '一問一答靠筆數對齊。看不懂也要放一筆「看不懂」的答案，順序才不會亂。',
     },
   ],
   'demb-fast-link': [
@@ -63,6 +97,35 @@ export const embeddedExercises = {
       id: 'emb-core-seq', type: 'number', unit: '', answer: (3 - 65534) & 0xffff, tolerance: 0.01,
       prompt: '16 位元序號，舊的是 <b>65534</b>，新的是 <b>3</b>。相減並取 16 位元後是多少？',
       hint: '在 65536 繞回：65534 → 65535 → 0 → …', explanation: '3 − 65534 + 65536 = 5，大於 0 且小於 32768，所以是較新的命令。',
+    },
+  ],
+  'demb-slice': [
+    {
+      id: 'emb-slice-chunk', type: 'number', unit: '筆', answer: (45 - 15) / 0.6, tolerance: 0.4,
+      prompt: '通訊最多等 <b>45 µs</b>，其他工作要 15 µs，每筆檢查 0.6 µs。每段最多幾筆？',
+      hint: '先算還剩多少時間給長工作。', explanation: '45 − 15 = 30 µs；30 ÷ 0.6 = 50 筆。實際要再少一點，留下餘裕。',
+    },
+    {
+      id: 'emb-slice-total', type: 'number', unit: 'ms', answer: sliceLoop({ total: 2000, itemUs: 0.6, otherUs: 15, chunk: 25 }).totalUs / 1000, tolerance: 0.02,
+      prompt: '承上，共 <b>2000</b> 筆，實際每段做 <b>25</b> 筆。全部完成要幾毫秒？',
+      hint: '圈數 × 一圈時間。', explanation: '2000 ÷ 25 = 80 圈；一圈 15 + 15 = 30 µs；80 × 30 = 2400 µs = 2.4 ms。',
+    },
+  ],
+  'demb-done': [
+    {
+      id: 'emb-done-second', type: 'number', unit: 'µs', answer: applyMoment({ writeUs: 66, wait: 2 }).believeUs, tolerance: 0.5,
+      prompt: '沿用本節：每 32 µs 開始傳一筆，傳送 5 µs。在 <b>66 µs</b> 寫入新值並清除旗標，第 2 次完成在第幾微秒？',
+      hint: '64 µs 開始的那一筆還在傳。', explanation: '第 1 次在 69 µs，是舊值；96 µs 開始的那一筆帶新值，101 µs 完成。',
+    },
+    {
+      id: 'emb-done-layer', type: 'choice',
+      prompt: '設定、允許、送出、已套用都是 60 V，量到的卻一直是 48 V。先查哪裡？',
+      options: [
+        { text: '通訊封包有沒有送到', correct: false },
+        { text: '功率級、量測或負載', correct: true },
+        { text: '設定值的上下限', correct: false },
+      ],
+      explanation: '前四站都一致，表示命令一路到了硬體。第一個不同出現在量測，所以從輸出端往回查。',
     },
   ],
   'demb-sdram': [

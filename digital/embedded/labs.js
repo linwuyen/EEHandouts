@@ -4,16 +4,18 @@ import {
   HEADER, COMMANDS, buildPacket, parsePacket, flipBit, bufferBudget, initialCore, coreEvent,
   memoryTest, physicalCell, acquisition, shutdown, hrEdge, stepsPerTick, boundaryJump,
   linkFrame, samplePoint, tapWindow, ringSchedule, RING_MAX_WORDS, flashWrite,
+  spiExchange, SPI_FRAME_US, dmaChain, dmaOrder,
+  sliceLoop, applyMoment, APPLY_PERIOD_US, APPLY_SEND_US,
 } from './model.js';
 
 const hex = (w) => w.toString(16).toUpperCase().padStart(4, '0');
-const slider = (key, label, min, max, step, value, unit) =>
+export const slider = (key, label, min, max, step, value, unit) =>
   `<label style="flex-direction:column;align-items:stretch;flex:1 1 180px">${label} <output data-out="${key}" style="font-family:var(--mono);color:var(--ink)">${value} ${unit}</output><input type="range" data-in="${key}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${value}" aria-label="${label}（${unit}）"></label>`;
-const frame = (id, kicker, title, intro, body) =>
+export const frame = (id, kicker, title, intro, body) =>
   `<section class="viz" data-viz="${id}"><div class="viz-head"><div><div class="viz-kicker">${kicker}</div><h3>${title}</h3></div></div><p>${intro}</p>${body}</section>`;
-const readout = (items) => `<div class="viz-readout">${items.map(([key, label]) => `<div><small>${label}</small><strong data-val="${key}">—</strong></div>`).join('')}</div>`;
+export const readout = (items) => `<div class="viz-readout">${items.map(([key, label]) => `<div><small>${label}</small><strong data-val="${key}">—</strong></div>`).join('')}</div>`;
 
-function bindSliders(root, update) {
+export function bindSliders(root, update) {
   const inputs = [...root.querySelectorAll('[data-in]')];
   const run = () => {
     const values = {};
@@ -26,8 +28,8 @@ function bindSliders(root, update) {
   inputs.forEach((el) => el.addEventListener('input', run));
   run();
 }
-const setter = (root) => (key, text) => { root.querySelector(`[data-val="${key}"]`).textContent = text; };
-function setStatus(root, cls, text) {
+export const setter = (root) => (key, text) => { root.querySelector(`[data-val="${key}"]`).textContent = text; };
+export function setStatus(root, cls, text) {
   const el = root.querySelector('[data-status]');
   el.className = `viz-status ${cls}`;
   el.textContent = text;
@@ -310,13 +312,125 @@ ${readout([['programs', '寫入指令次數'], ['wrong', '沒寫對的格數'], 
   host.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => { split = b.dataset.split === '1'; draw(last); }));
 }
 
+export function spiLab(host) {
+  host.innerHTML = frame('spi', 'LAB · 晚一次，錯一排', '讓從機慢一次，看後面的答案',
+    `教學連線：每筆傳輸 ${SPI_FRAME_US} µs，共 10 筆。第 k 筆應該拿到第 k−1 題的答案。第 3 筆收完後，主迴圈會被別的工作占住一次。`,
+    `<div class="viz-controls">${slider('gapUs', '兩筆之間的空檔', 2, 40, 1, 15, 'µs')}${slider('serviceUs', '平常要多久才放好答案', 1, 20, 1, 5, 'µs')}${slider('stallUs', '那一次多占住', 0, 40, 1, 20, 'µs')}</div>
+<div class="viz-controls" role="group" aria-label="發現編號不對時"><button type="button" data-recover="0">不處理，繼續送</button><button type="button" data-recover="1">停下來，清空重來</button></div>
+<svg viewBox="0 0 560 150" role="img" aria-label="每一筆傳輸應該拿到與實際拿到的答案編號"></svg>
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>
+<p class="viz-note">「空」是約定好的空回覆；「無」表示時脈開始時沒有任何答案可送。</p>`);
+  let recover = false, last = null;
+  const name = (id) => (id === null ? '無' : id === 0 ? '空' : String(id));
+  const draw = (v) => {
+    last = v;
+    host.querySelectorAll('[data-recover]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.recover === '1') === recover)));
+    const r = spiExchange({ ...v, recover });
+    const x = (i) => 82 + i * 47;
+    host.querySelector('svg').innerHTML = `${['第幾筆', '應拿到', '實際'].map((t, i) => `<text x="4" y="${28 + i * 46}" font-size="13">${t}</text>`).join('')}${r.rows.map((row, i) => `<text x="${x(i) + 20}" y="28" text-anchor="middle" font-size="13">${row.k}</text><text x="${x(i) + 20}" y="74" text-anchor="middle" font-size="14">${name(row.expected)}</text><rect x="${x(i)}" y="96" width="41" height="38" rx="4" fill="${row.ok ? '#cfe5d3' : '#efb8b1'}" stroke="#c9d7bd"/><text x="${x(i) + 20}" y="121" text-anchor="middle" font-size="14">${name(row.got)}</text>`).join('')}`;
+    setStatus(host, r.wrong ? 'bad' : 'ok', !r.wrong ? '每一題都對到自己的答案。'
+      : v.serviceUs >= v.gapUs ? '空檔比平常的處理時間還短，每一筆都會遲到；清空重來也沒有用。'
+      : r.tailWrong ? `錯了 ${r.wrong} 筆，而且到最後都沒有對回來。` : `錯了 ${r.wrong} 筆，之後重新對齊。`);
+  };
+  bindSliders(host, draw);
+  host.querySelectorAll('[data-recover]').forEach((b) => b.addEventListener('click', () => { recover = b.dataset.recover === '1'; draw(last); }));
+}
+
+export function chainLab(host) {
+  const methods = [['copy', '整包複製，再蓋上本機'], ['reverse', '先放本機，再整包複製'], ['pieces', '分段搬，不重疊']];
+  const colors = { new: '#cfe5d3', old: '#f3dfae', local: '#cfe0ef', wrong: '#efb8b1' };
+  const names = { new: '新', old: '舊', local: '本機', wrong: '錯值' };
+  host.innerHTML = frame('chain', 'LAB · 搬運接力', '封包裡的每一格，是誰放的？',
+    '教學封包 12 字，第 4 到 6 格要放本機的量測值。上游送來的那三格刻意放了錯誤值，方便看出先後有沒有反。',
+    `<div class="viz-controls" role="group" aria-label="組封包的方法">${methods.map(([id, label]) => `<button type="button" data-method="${id}">${label}</button>`).join('')}</div>
+<div class="viz-controls">${slider('arriveUs', '上游資料抵達', 3, 9, 0.5, 5.5, 'µs')}${slider('triggerUs', '開始搬的時刻', 3, 10, 0.5, 7, 'µs')}</div>
+<svg viewBox="0 0 560 76" role="img" aria-label="封包十二格的資料來源"></svg>
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>
+<p style="margin-top:18px">三個通道同時觸發時，DMA 正在忙哪一個通道？</p>
+<div class="viz-controls" role="group" aria-label="正在服務的通道">${[0, 1, 2, 5].map((ch) => `<button type="button" data-busy="${ch}">${ch ? `通道 ${ch}` : '閒置'}</button>`).join('')}</div>
+${readout([['order', '接下來的服務順序']])}`);
+  const set = setter(host);
+  let method = 'copy', last = null;
+  const draw = (v) => {
+    last = v;
+    host.querySelectorAll('[data-method]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.method === method)));
+    const cells = dmaChain({ ...v, method });
+    host.querySelector('svg').innerHTML = cells.map((c, i) => `<text x="${27 + i * 46}" y="16" text-anchor="middle" font-size="13">${i}</text><rect x="${6 + i * 46}" y="24" width="42" height="44" rx="4" fill="${colors[c]}" stroke="#c9d7bd"/><text x="${27 + i * 46}" y="51" text-anchor="middle" font-size="13">${names[c]}</text>`).join('');
+    const issues = [];
+    if (cells.includes('old')) issues.push('搬得比資料抵達早，拿到的是上一個週期的舊資料，而且沒有錯誤旗標');
+    if (cells.includes('wrong')) issues.push('本機的值先放好，又被整包複製蓋掉');
+    setStatus(host, issues.length ? 'bad' : 'ok', issues.length ? `${issues.join('；')}。` : '上游是新的，本機的值也在正確位置。');
+  };
+  bindSliders(host, draw);
+  host.querySelectorAll('[data-method]').forEach((b) => b.addEventListener('click', () => { method = b.dataset.method; draw(last); }));
+  const busy = (ch) => {
+    host.querySelectorAll('[data-busy]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.busy) === ch)));
+    set('order', dmaOrder(ch, [1, 2, 3]).join(' → '));
+  };
+  host.querySelectorAll('[data-busy]').forEach((b) => b.addEventListener('click', () => busy(Number(b.dataset.busy))));
+  busy(0);
+}
+
+export function sliceLab(host) {
+  const total = 4000, itemUs = 0.5, otherUs = 16, limitUs = 60;
+  host.innerHTML = frame('slice', 'LAB · 長工作切段', '每段做多少，通訊才等得到？',
+    `總共 ${total} 筆，每筆 ${itemUs} µs。主迴圈的其他工作要 ${otherUs} µs，通訊最多等 ${limitUs} µs。`,
+    `<div class="viz-controls">${slider('chunk', '每段筆數', 4, 200, 4, 120, '筆')}</div>
+<svg viewBox="0 0 560 110" role="img" aria-label="主迴圈前幾圈的時間分配"></svg>
+${readout([['piece', '每段時間'], ['loop', '一圈時間'], ['laps', '需要幾圈'], ['total', '全部完成']])}
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>`);
+  const set = setter(host), x = linear([0, 180], [20, 546]);
+  bindSliders(host, ({ chunk }) => {
+    const r = sliceLoop({ total, itemUs, otherUs, chunk });
+    let bars = '';
+    for (let t = 0; t < 180; t += r.loopUs) {
+      const a = Math.min(180, t + r.pieceUs), b = Math.min(180, t + r.loopUs);
+      bars += `<rect x="${x(t)}" y="30" width="${x(a) - x(t)}" height="36" fill="#f3dfae" stroke="#c9b98a"/><rect x="${x(a)}" y="30" width="${x(b) - x(a)}" height="36" fill="#cfe5d3" stroke="#9fc3a6"/>`;
+    }
+    host.querySelector('svg').innerHTML = `${bars}<path d="M${x(limitUs)} 20V76" stroke="#b5483a" stroke-width="2" stroke-dasharray="5 4"/>
+<text x="${x(limitUs)}" y="14" text-anchor="middle" font-size="13">最多等 ${limitUs} µs</text><text x="20" y="94" font-size="13">黃：長工作　綠：通訊與其他</text><text x="546" y="94" text-anchor="end" font-size="13">180 µs</text>`;
+    set('piece', `${fmt(r.pieceUs, 0)} µs`); set('loop', `${fmt(r.loopUs, 0)} µs`); set('laps', `${r.laps} 圈`); set('total', `${fmt(r.totalUs / 1000, 2)} ms`);
+    const spare = limitUs - r.loopUs;
+    setStatus(host, spare >= 0 ? 'ok' : 'bad', spare >= 0 ? `一圈還剩 ${fmt(spare, 0)} µs，通訊等得到。` : `一圈超過 ${fmt(-spare, 0)} µs，通訊會來不及。`);
+  });
+}
+
+export function doneLab(host) {
+  host.innerHTML = frame('done', 'LAB · 真的生效了嗎', '收到一次完成，送出去的是新值嗎？',
+    `每 ${APPLY_PERIOD_US} µs 開始傳一筆，傳送 ${APPLY_SEND_US} µs。開始傳的那一刻，硬體才把緩衝裡的值拿走。寫入新值時，同時清除完成旗標。`,
+    `<div class="viz-controls">${slider('writeUs', '寫入新值的時刻', 1, 63, 1, 34, 'µs')}</div>
+<div class="viz-controls" role="group" aria-label="等幾次完成"><button type="button" data-wait="1">等 1 次完成</button><button type="button" data-wait="2">等 2 次完成</button></div>
+<svg viewBox="0 0 560 136" role="img" aria-label="傳送時間軸與寫入時刻"></svg>
+${readout([['effective', '新值開始傳送'], ['believe', '程式認為完成']])}
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>`);
+  const set = setter(host), x = linear([0, 140], [16, 546]);
+  let wait = 1, last = null;
+  const draw = (v) => {
+    last = v;
+    host.querySelectorAll('[data-wait]').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.wait) === wait)));
+    const r = applyMoment({ ...v, wait });
+    host.querySelector('svg').innerHTML = `<path d="M16 80H546" stroke="#9db0a5"/>${r.frames.map((f) => `<rect x="${x(f.start)}" y="48" width="${x(f.end) - x(f.start)}" height="32" fill="${f.fresh ? '#8fc39c' : '#f3dfae'}" stroke="#8b9a86"/><text x="${x(f.start)}" y="100" font-size="13" text-anchor="${f.start ? 'middle' : 'start'}">${f.start}</text>`).join('')}
+<path d="M${x(v.writeUs)} 26V80" stroke="#146b5d" stroke-width="2"/><text x="${x(v.writeUs)}" y="18" font-size="13" text-anchor="middle">寫入</text>
+<path d="M${x(r.believeUs)} 34V80" stroke="#b5483a" stroke-width="2" stroke-dasharray="4 3"/><text x="${x(r.believeUs) + 4}" y="42" font-size="13">認為完成</text><text x="546" y="130" text-anchor="end" font-size="13">黃：舊值　綠：新值</text>`;
+    set('effective', `${r.effectiveUs} µs`); set('believe', `${r.believeUs} µs`);
+    setStatus(host, r.fresh ? 'ok' : 'bad', r.fresh ? (wait === 1 ? '這次剛好正確，因為寫入時沒有舊資料正在傳送。換一個時刻就不一定。' : '不管什麼時候寫入，第二次完成時，新值一定已經送出去。')
+      : '太早了：這次完成的是寫入前就開始傳的舊值。');
+  };
+  bindSliders(host, draw);
+  host.querySelectorAll('[data-wait]').forEach((b) => b.addEventListener('click', () => { wait = Number(b.dataset.wait); draw(last); }));
+}
+
 export const EMBEDDED = {
   'demb-packet': packetLab,
   'demb-dma': bufferLab,
+  'demb-dma-chain': chainLab,
   'demb-link-debug': null,
+  'demb-spi-slave': spiLab,
   'demb-fast-link': linkLab,
   'demb-ring': ringLab,
   'demb-multicore': coreLab,
+  'demb-slice': sliceLab,
+  'demb-done': doneLab,
   'demb-sdram': memoryLab,
   'demb-flash': flashLab,
   'demb-acq': acquisitionLab,
