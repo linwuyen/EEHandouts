@@ -22,7 +22,7 @@ export function buildPacket(command, payload) {
   return [...body, crc16(toBytes(body))];
 }
 
-/** 依序檢查，回傳第一個不通過的關卡；reason 為 null 表示全部通過。limit 為內容第一個字的上限。 */
+/** 依序檢查，回傳第一個不通過的關卡；reason 為 null 表示全部通過。limit 為每個內容字的上限。 */
 export function parsePacket(words, limit = 600) {
   const stop = (stage, reason) => ({ stage, reason, ok: false });
   if (words[0] !== HEADER) return stop('header', '標頭不對，往後移一個字繼續找');
@@ -31,7 +31,9 @@ export function parsePacket(words, limit = 600) {
   if (words.length < end + 1) return stop('length', '資料還沒收完，等到逾時後丟掉');
   if (crc16(toBytes(words.slice(0, end))) !== words[end]) return stop('crc', 'CRC 不一致，內容不可採用');
   if (!COMMANDS[words[1]]) return stop('command', '命令不認識，拒絕並回報不支援');
-  if (words[2] < 1 || words[3] > limit) return stop('range', `內容 ${words[3]} 超出允許範圍 0 到 ${limit}，拒絕執行`);
+  if (words[2] < 1) return stop('range', '沒有內容，拒絕執行');
+  const over = words.slice(3, end).find((w) => w > limit);
+  if (over !== undefined) return stop('range', `內容 ${over} 超出允許範圍 0 到 ${limit}，整包拒絕執行`);
   return { stage: 'done', reason: null, ok: true };
 }
 

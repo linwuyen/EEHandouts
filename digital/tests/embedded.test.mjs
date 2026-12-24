@@ -13,6 +13,9 @@ test('CRC-16 matches the published check value and packets stop at the right gat
   assert.equal(m.parsePacket(m.flipBit(good, 2, 12)).stage, 'length');
   assert.equal(m.parsePacket(m.buildPacket(0x0999, [300])).stage, 'command');
   assert.equal(m.parsePacket(m.buildPacket(0x0101, [900])).stage, 'range');
+  assert.equal(m.parsePacket(m.buildPacket(0x0101, [300, 900])).stage, 'range');
+  assert.equal(m.parsePacket(m.buildPacket(0x0101, [300, 600])).ok, true);
+  assert.equal(m.parsePacket(m.buildPacket(0x0101, [])).stage, 'range');
   // 任何單一位元錯誤都不可以通過。
   good.forEach((_, w) => { for (let b = 0; b < 16; b++) assert.equal(m.parsePacket(m.flipBit(good, w, b)).ok, false, `word ${w} bit ${b}`); });
 });
