@@ -12,6 +12,8 @@ import * as stages from './measure/roadmap-stages.js';
 import { practice, bindPractice } from './measure/practice.js';
 import { threePoint, sineMetrics } from './measure/math.js';
 import { fmt } from './measure/viz-util.js';
+import { EMBEDDED, packetLab, bufferLab } from './embedded/labs.js';
+import { PROTECT, faultLab, rampLab } from './protect/labs.js';
 
 const CAL_POINTS = { rNeg: -10000, r0: 0, rPos: 10000, yNeg: -100, y0: 0, yPos: 102 };
 
@@ -109,6 +111,8 @@ const MEASURE = {
   'dmeas-power': powerLab,
   'dmeas-evidence': vizLab(evidence),
   'dmeas-roadmap': stagesLab,
+  ...EMBEDDED,
+  ...PROTECT,
 };
 const CONTROL = { 'dctl-lab-time': mountPi, 'dctl-lab-freq': mountPi, 'dctl-lab-delay': mountPi };
 
@@ -148,6 +152,14 @@ window.EE_LABS = {
       el.innerHTML = '<div class="dg-measure"><div data-part="power"></div><div data-part="cal"></div></div>';
       powerLab(el.querySelector('[data-part="power"]'));
       calibrationLab(el.querySelector('[data-part="cal"]'));
+    } else if (id === 'embedded-lab') {
+      el.innerHTML = '<div class="dg-measure"><div data-part="packet"></div><div data-part="buffer"></div></div>';
+      packetLab(el.querySelector('[data-part="packet"]'));
+      bufferLab(el.querySelector('[data-part="buffer"]'));
+    } else if (id === 'protect-lab') {
+      el.innerHTML = '<div class="dg-measure"><div data-part="fault"></div><div data-part="ramp"></div></div>';
+      faultLab(el.querySelector('[data-part="fault"]'));
+      rampLab(el.querySelector('[data-part="ramp"]'));
     }
   },
 };

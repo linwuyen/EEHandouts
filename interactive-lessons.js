@@ -5,11 +5,7 @@
   function knob(key, label, min, max, step, value, unit) {
     return {key:key,label:label,min:min,max:max,step:step,value:value,unit:unit||''};
   }
-  function esc(value) {
-    return String(value).replace(/[&<>"']/g,function(c){
-      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
-    });
-  }
+  var esc = window.EE_ESC;
   function fmt(value, digits) {
     if (!Number.isFinite(value)) return '—';
     var d=digits===undefined?2:digits;

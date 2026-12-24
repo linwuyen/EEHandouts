@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>測試中｜職涯遊戲・階段 0 可行性測試</title>
+<style>
+  body{font:16px/1.6 system-ui,sans-serif;margin:0 auto;padding:12px;max-width:640px;color:#111;background:#fff}
+  h1{font-size:1.25rem} h2{font-size:1.05rem;margin:1.4em 0 .3em;border-top:1px solid #bbb;padding-top:.8em}
+  button{font:inherit;padding:.6em .9em;margin:.25em .25em .25em 0;min-height:44px}
+  textarea{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;width:100%;box-sizing:border-box}
+  pre,output{display:block;white-space:pre-wrap;overflow-wrap:anywhere;background:#f2f2f2;padding:.5em;margin:.4em 0;font:13px/1.45 ui-monospace,Menlo,Consolas,monospace;min-height:1.4em}
+  progress{width:100%} .note{color:#444;font-size:.9rem}
+  .badge{border:2px solid currentColor;padding:.4em .6em}
+  @media (prefers-color-scheme:dark){body{background:#111;color:#eee}pre,output{background:#222}.note{color:#bbb}h2{border-color:#555}}
+</style>
+</head>
+<body>
+<h1>職涯遊戲・階段 0 可行性測試</h1>
+<p class="badge"><strong>測試中</strong>　這是工程測試頁，不是遊戲，也不是課程的一部分。</p>
+<p class="note">請由上到下依序按，最後把「結果」整段複製回報。</p>
+<output id="crash" hidden></output>
+
+<h2>1. 引擎（不需要編譯器）</h2>
+<button id="engineBtn" type="button">執行引擎自測</button>
+<output id="engineOut" aria-live="polite">尚未執行</output>
+
+<h2>2. 下載編譯器</h2>
+<p class="note">下載約 27 MB，解開後約 104 MB，會佔用手機記憶體。建議用 Wi-Fi。按下才會開始下載。</p>
+<button id="loadBtn" type="button">同意並下載編譯器（約 27 MB）</button>
+<progress id="loadBar" value="0" max="1" hidden></progress>
+<output id="loadOut" aria-live="polite">尚未下載</output>
+
+<h2>3. 編譯並執行</h2>
+<label for="code">control_step（可以修改）</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea>
+<button id="runBtn" type="button" disabled>編譯並執行</button>
+<output id="runOut" aria-live="polite">請先下載編譯器</output>
+
+<h2>4. 連續編譯 10 次</h2>
+<button id="repeatBtn" type="button" disabled>連續編譯 10 次</button>
+<output id="repeatOut" aria-live="polite">請先下載編譯器</output>
+
+<h2>5. 無窮迴圈</h2>
+<p class="note">會編譯一支不會結束的程式並執行；上面編輯框的內容不應改變。</p>
+<button id="loopBtn" type="button" disabled>測試無窮迴圈</button>
+<output id="loopOut" aria-live="polite">請先下載編譯器</output>
+
+<h2>結果</h2>
+<textarea id="report" rows="14" readonly aria-label="測試結果"></textarea>
+<button id="copyBtn" type="button">複製結果</button>
+<button id="resetBtn" type="button">清除紀錄</button>
+<output id="copyOut" aria-live="polite"></output>
+
+<p class="note">編譯器是第三方軟體 @yowasp/clang（LLVM／Clang）。<a href="../vendor/clang-licenses/README.txt">授權與出處</a></p>
+
+<script type="module" src="phase0.js"></script>
+</body>
+</html>

@@ -44,6 +44,8 @@
   var icons={wave:'∿',magnet:'⊗',pulse:'▥',chip:'▦',rectifier:'⇄',triphase:'△',signal:'⌁'};
   function $ (sel,root){return (root||document).querySelector(sel)}
   var LV=null,VV=null;
+  // Page guides arrive one chapter at a time (guide-loader.js); absent on volumes without handout pages.
+  var GL=window.EE_GUIDES||null;
   function newSalt(){return Math.floor(Math.random()*4294967296)}
   var pageSalt=newSalt();
   // Choices are shown shuffled; data-index stays the original index, so grading is unaffected.
@@ -61,7 +63,7 @@
     var storage=null;try{storage=window.localStorage}catch(err){storage=null}
     LV=window.EE_LEARN_VIEWS.create({
       D:D,e:e,flat:flat,storage:storage,progressKey:progressKey,
-      guides:D.volume==='middle'?window.EE_PAGE_GUIDES:window.EE_UPPER_PAGE_GUIDES,
+      guides:GL?GL.guides:D.volume==='middle'?window.EE_PAGE_GUIDES:window.EE_UPPER_PAGE_GUIDES,cardGuides:GL?GL.cardGuides:null,
       chapterForPage:chapterForPage,readingSection:readingSection,chapterDone:chapterDone,completed:completed,
       lessonPath:lessonPath,chapterPath:chapterPath,toast:toast,refreshChrome:refreshChrome,choiceButtons:choiceButtons,newSalt:newSalt,
       onSave:function(ok){learnUnsaved=!ok;showSaveState()},
@@ -90,8 +92,7 @@
     if(!next){next=document.createElement('a');next.id='next-step';next.className='btn btn-primary next-step';var actions=$('.top-actions');if(actions)actions.insertBefore(next,actions.firstChild)}
     var ns=LV.nextStep();next.href=ns.url;next.textContent='下一步 →';next.title=ns.label;next.setAttribute('aria-label','下一步：'+ns.label);
   }
-  function escapeHTML(s){return String(s==null?'':s).replace(/[&<>"']/g,function(k){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[k]})}
-  function e(s){return escapeHTML(s)}
+  var e=window.EE_ESC;
 
   // Math notation comes from authored TeX, not fragile regex conversions of prose.
   // Original source text stays available for search and if the external renderer is unavailable.
@@ -209,7 +210,7 @@
     link.textContent=legacy?'切換至 R2（169 頁）':'切換至 52 頁版';
   }
   // Volumes of the site, shown on every home page except the current one.
-  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈與分段校正','digital']];
+  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈、通訊與上電','digital'],['power-firmware-map.html','Ⅴ','電源韌體全圖','開機、穩態、限流、保護：每一刻誰在做什麼','map']];
   function volumeLinks(){
     var cur=D.volume||'upper';
     return '<div class="section-title"><h2>其他分冊</h2></div><div class="volume-panels">'+VOLUMES.filter(function(v){return v[4]!==cur}).map(function(v){
@@ -372,7 +373,31 @@
     var choices=choiceButtons('quiz:'+c.lessons[q.index].id,item,q.answer,'quiz-answer',q.salt);
     return '<div class="quiz-shell" style="--c:'+c.accent+'"><a class="back-link" href="'+chapterPath(c)+'">← 返回 '+e(c.title)+'</a><div class="page-header"><div class="eyebrow">KNOWLEDGE CHECK</div><h1>'+e(c.short)+' · 章末測驗</h1><p>每節一題，選完會顯示正確答案與原因。</p></div><div class="quiz-meter"><span>第 '+(q.index+1)+' / '+n+' 題</span><span>目前答對 '+q.score+' 題</span></div><div class="quiz-progress"><div class="progress-track"><div class="progress-fill" style="width:'+pct(q.index,n)+'%"></div></div></div><div class="panel quiz-card"><span class="pill">第 '+(q.index+1)+' 題</span><div class="quiz-prompt">'+e(item.q)+'</div><div class="quiz-choices">'+choices+'</div>'+(q.answer===null?'':'<div class="quiz-feedback">'+e(item.reason)+'</div><div style="margin-top:18px;text-align:right"><button class="btn btn-primary" data-action="quiz-next">'+(q.index===n-1?'查看結果':'下一題 →')+'</button></div>')+'</div></div>';
   }
-  function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false')}
+  // Narrow screens: the sidebar is a drawer over the page. Wide screens: the same button hides it, and the choice is kept.
+  var drawer=window.matchMedia('(max-width:880px)'),sideHidden=false;
+  try{sideHidden=localStorage.getItem('ee.sidebar')==='hidden'}catch(err){}
+  function syncMenu(){
+    var b=$('#menu-toggle'),open=drawer.matches?document.body.classList.contains('menu-open'):!sideHidden;
+    var label=drawer.matches?'開啟章節目錄':open?'收起側欄':'展開側欄';
+    document.body.classList.toggle('sidebar-hidden',sideHidden);
+    b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-label',label);b.title=label;
+  }
+  function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;syncMenu()}
+  // Which chapters of page guides a route shows. Review cards and the dashboard quote any chapter.
+  function guideNeed(r,c,pg,isSource,sheetAll){
+    if(!GL)return null;
+    if(sheetAll||LV&&r.type==='review'||VV&&r.type==='progress')return 'all';
+    if(LV&&r.type==='sheet'&&c)return {chapter:c.id};
+    return isSource?{page:pg}:null;
+  }
+  function waitForGuides(need,keepScroll){
+    var hash=location.hash;
+    main.innerHTML='<section class="loading-card" role="status"><span class="loading-ornament">∿</span><p>載入導讀中…</p></section>';
+    updateLearnChrome();closeMenu();
+    GL.ensure(need).then(function(){if(location.hash===hash)render(keepScroll)},function(){
+      if(location.hash===hash)main.innerHTML='<section class="loading-card" role="alert"><p><strong>導讀沒有載入成功。</strong>請確認網路連線後再試一次。</p><button class="btn btn-primary" type="button" data-action="retry-guides">重新載入</button></section>';
+    });
+  }
   function render(keepScroll){
     var data=current(),r=data.r,c=data.c,l=data.l,pg=Number(r.id);
     var isSource=r.type==='slide'&&/^\d+$/.test(r.id)&&pg>=1&&pg<=pageCount;
@@ -384,6 +409,8 @@
       location.hash='#home';return;
     }
     updateSidebar(r);updateBreadcrumb(r,c,l);updateEditionLink(r);
+    var need=guideNeed(r,c,pg,isSource,sheetAll);
+    if(need&&!GL.ready(need)){waitForGuides(need,keepScroll);return}
     if(r.type==='home')main.innerHTML=home();
     else if(r.type==='chapter'){main.innerHTML=chapter(c);window.EE_LABS.mount(c.lab,$('#lab-holder'))}
     else if(r.type==='lesson'){main.innerHTML=lesson(c,l);if(window.EE_INTERACTIVE&&$('#lesson-interactive'))window.EE_INTERACTIVE.mount(c,l,$('#lesson-interactive'))}
@@ -424,11 +451,28 @@
     return items.filter(function(x){return (x.text+' '+x.subtitle).toLowerCase().includes(s)}).sort(function(a,b){function score(x){return (x.title.toLowerCase().startsWith(s)?3:0)+(x.title.toLowerCase().includes(s)?2:0)+(x.type==='lesson'?1:0)}return score(b)-score(a)}).slice(0,35);
   }
   function drawSearch(){
-    var items=state.searchItems;
-    $('#search-results').innerHTML=items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>';
+    var items=state.searchItems,note='';
+    if(state.searchGuides==='loading')note='<div class="result-group search-note" role="status">正在載入其餘章節的逐頁導讀，結果還不完整…</div>';
+    else if(state.searchGuides==='failed')note='<div class="search-empty search-note" role="alert">部分逐頁導讀沒有載入成功，結果可能不完整。請確認網路後再試一次。<br><button type="button" class="btn" data-action="retry-search-guides">重新載入</button></div>';
+    $('#search-results').innerHTML=note+(items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):note?'':'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>');
   }
   function refreshSearch(){state.searchItems=searchItems(searchInput.value);state.searchIndex=0;drawSearch()}
-  function openSearch(){state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus()}
+  function openSearch(){
+    state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus();
+    loadSearchGuides();
+  }
+  // Search covers every page guide. Until the rest arrive the list is partial: say so, and hold Enter
+  // (state.searchGo) so it acts on the complete list. A failed download is shown with a way to retry.
+  function loadSearchGuides(){
+    if(!GL||GL.ready('all')){state.searchGuides='';return}
+    state.searchGuides='loading';state.searchGo=false;drawSearch();
+    GL.ensure('all').then(function(){
+      state.searchGuides='';
+      if(searchOverlay.hidden)return;
+      var go=state.searchGo;state.searchGo=false;refreshSearch();
+      if(go&&state.searchItems.length){location.hash=state.searchItems[0].url;closeSearch()}
+    },function(){state.searchGuides='failed';state.searchGo=false;if(!searchOverlay.hidden)drawSearch()});
+  }
   function closeSearch(){searchOverlay.hidden=true;if(state.lastFocus&&state.lastFocus.focus)state.lastFocus.focus()}
   function trapSearchTab(ev){
     if(searchOverlay.hidden||ev.key!=='Tab')return;
@@ -441,19 +485,29 @@
   $('#search-trigger').addEventListener('click',openSearch);
   $('#search-close').addEventListener('click',closeSearch);
   $('#search-backdrop').addEventListener('click',closeSearch);
-  searchInput.addEventListener('input',refreshSearch);
+  searchInput.addEventListener('input',function(){state.searchGo=false;refreshSearch()});
   searchInput.addEventListener('keydown',function(ev){
     if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(state.searchItems.length){state.searchIndex=(state.searchIndex+(ev.key==='ArrowDown'?1:-1)+state.searchItems.length)%state.searchItems.length;drawSearch();var targets=$('.search-result.selected');if(targets)targets.scrollIntoView({block:'nearest'})}}
+    if(ev.key==='Enter'&&state.searchGuides==='loading'){ev.preventDefault();state.searchGo=true;return}
     if(ev.key==='Enter'&&state.searchItems.length){ev.preventDefault();location.hash=state.searchItems[state.searchIndex].url;closeSearch()}
   });
-  $('#search-results').addEventListener('click',function(ev){if(ev.target.closest('a'))closeSearch()});
-  $('#menu-toggle').addEventListener('click',function(){var opened=document.body.classList.toggle('menu-open');$('#sidebar-scrim').hidden=!opened;$('#menu-toggle').setAttribute('aria-expanded',String(opened))});
+  $('#search-results').addEventListener('click',function(ev){
+    if(ev.target.closest('[data-action="retry-search-guides"]')){loadSearchGuides();searchInput.focus();return}
+    if(ev.target.closest('a'))closeSearch();
+  });
+  $('#menu-toggle').addEventListener('click',function(){
+    if(drawer.matches){var opened=document.body.classList.toggle('menu-open');$('#sidebar-scrim').hidden=!opened}
+    else{sideHidden=!sideHidden;try{localStorage.setItem('ee.sidebar',sideHidden?'hidden':'shown')}catch(err){}}
+    syncMenu();
+  });
+  drawer.addEventListener('change',closeMenu);
   $('#sidebar-scrim').addEventListener('click',closeMenu);
   $('#theme-toggle').addEventListener('click',function(){theme=theme==='light'?'dark':'light';document.documentElement.dataset.theme=theme;try{localStorage.setItem('ee.theme',theme)}catch(ev){}});
   document.addEventListener('keydown',function(ev){trapSearchTab(ev);if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();openSearch()}else if(ev.key==='Escape'){if(!searchOverlay.hidden)closeSearch();else closeMenu()}});
   main.addEventListener('click',function(ev){
     var b=ev.target.closest('button[data-action]');if(!b)return;
     var d=current(),c=d.c,l=d.l,act=b.dataset.action;
+    if(act==='retry-guides'){render();return}
     if(LV&&LV.onClick(b,c,l,rerenderLearn))return;
     if(act==='complete'&&l){
       var marking=!completed.has(l.id);setCompleted(l.id,marking);
@@ -496,5 +550,12 @@
     else{refreshChrome();if(b&&d.l)updateCompleteButton(b,d.l)}
   });
   initLearning();
+  // A chapter of guides arrived: fill in its review cards and refresh the counts that depend on them.
+  if(GL)GL.onLoad(function(){
+    if(!LV)return;
+    LV.hydrate();
+    // Without the index the cards themselves were missing until now, so summaries drawn earlier are stale.
+    if(!GL.chunked&&['home','path','map'].includes(route().type))render(true);else refreshChrome();
+  });
   render();
 })();

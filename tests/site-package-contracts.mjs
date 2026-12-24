@@ -6,6 +6,7 @@ import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, r
 import {tmpdir} from 'node:os';
 import {dirname, join, normalize} from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {CLANG_FILES} from '../scripts/prepare-clang.mjs';
 
 const sri = f => createHash('sha384').update(readFileSync(f)).digest('base64');
 assert.equal(sri('vendor/katex/katex.min.js'), 'a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', 'KaTeX 0.19.1 JS');
@@ -24,6 +25,10 @@ try {
   }
   mkdirSync(join(dir, 'vendor/pdfjs'), {recursive: true});
   for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) writeFileSync(join(dir, 'vendor/pdfjs', f), '//');
+  // The compiler is downloaded at build time; without it the build must refuse to package.
+  assert.throws(() => execFileSync('bash', [join(dir, 'scripts/build-site.sh')], {stdio: 'pipe'}), /prepare-clang/, 'no compiler, no package');
+  mkdirSync(join(dir, 'game/vendor/clang'), {recursive: true});
+  for (const f of CLANG_FILES) writeFileSync(join(dir, 'game/vendor/clang', f), '//');
   writeFileSync(join(dir, 'release-sha.txt'), 'abc\n');
   execFileSync('bash', [join(dir, 'scripts/build-site.sh')], {stdio: 'pipe'});
   const site = join(dir, '_site');
@@ -39,7 +44,9 @@ try {
     const text = /\.(html|css|js)$/.test(f) ? readFileSync(join(site, f), 'utf8') : '';
     const refs = f.endsWith('.html') ? [...text.matchAll(/<(?:script|link|img|a)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/g)]
       : f.endsWith('.css') && !f.startsWith('vendor/') ? [...text.matchAll(/url\(["']?([^"')]+)["']?\)/g)]
-      : f.startsWith('digital/') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm)] : [];
+      : f.startsWith('digital/') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm)]
+      // The game also loads workers, its header and the compiler through new URL() and import().
+      : f.startsWith('game/') && !f.startsWith('game/vendor/') && f.endsWith('.js') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm), ...text.matchAll(/\b(?:import|new URL)\(\s*['"](\.[^'"]+)['"]/g)] : [];
     for (const [, ref] of refs) {
       if (/^(#|[a-z]+:|\/\/)/i.test(ref)) continue;
       let target = normalize(join(dirname(f), ref.split(/[?#]/)[0])).replaceAll('\\', '/');
@@ -49,6 +56,13 @@ try {
     if (f.endsWith('.html')) assert.doesNotMatch(text, /<(?:script|link)\b[^>]*https?:\/\//, f + ' must not load code or styles from another site');
   }
   assert.ok(checked > 150, 'references checked: ' + checked);
+  // The compiler asks for its .wasm and .tar by name; the page fetches the .gz of each.
+  for (const f of CLANG_FILES) assert.ok(has.has('game/vendor/clang/' + f), 'compiler file: ' + f);
+  for (const f of ['llvm.core.wasm', 'llvm.core2.wasm', 'llvm.core3.wasm', 'llvm.core4.wasm', 'llvm-resources.tar']) assert.ok(CLANG_FILES.includes(f + '.gz'), f + ' is published gzip-compressed');
+  assert.deepEqual(files.filter(f => f.startsWith('game/') && /(^|\/)(tests?|node_modules)\/|\.mjs$/.test(f)), [], 'game ships no tests or tooling');
+  assert.match(readFileSync(join(site, 'game/phase0.html'), 'utf8'), /<meta name="robots" content="noindex">[\s\S]*測試中/, 'the test page is labelled and not indexed');
+  for (const f of files.filter(f => f.endsWith('.html') && !f.startsWith('game/'))) assert.doesNotMatch(readFileSync(join(site, f), 'utf8'), /game\/phase0|phase0\.html/, f + ' must not link to the test page');
+  assert.ok(has.has('vendor/clang-licenses/README.txt') && files.filter(f => f.startsWith('vendor/clang-licenses/')).length >= 14, 'third-party licences ship with the compiler');
   const published = readFileSync('scripts/check-published-head.sh', 'utf8').match(/for asset in ([\s\S]*?); do/)[1].split(/[\s\\]+/).filter(Boolean);
   for (const f of published) assert.ok(has.has(f), 'post-deploy check expects ' + f);
   console.log('PASS site package: ' + files.length + ' files, ' + checked + ' local references');

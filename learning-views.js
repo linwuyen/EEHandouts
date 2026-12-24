@@ -32,20 +32,31 @@
     ['SPI 正式評量', 'workbench/spi-assessment.html'],
     ['V8 正式評量', 'workbench/v8-assessment.html'],
     ['實驗紀錄與備份', 'workbench/records.html'],
-    ['數位控制與量測（PI、Bode、量測鏈與校正）', 'digital.html']
+    ['數位控制與量測（PI、Bode、量測鏈與韌體實作）', 'digital.html'],
+    ['電源韌體全圖（開機到保護，每一刻誰在做什麼）', 'power-firmware-map.html']
   ];
 
   function create(ctx) {
     var D = ctx.D, e = ctx.e, flat = ctx.flat;
     var isMiddle = D.volume === 'middle', isDigital = D.volume === 'digital';
     var store = L.createStore(ctx.storage, ctx.progressKey + '.learn', ctx.onSave);
-    var cards = L.buildCards(D, ctx.guides, {
-      readings: D.readings,
-      chapterForPage: function (p) { var c = ctx.chapterForPage(p); return c ? c.id : null; },
-      sectionForPage: function (p) { var s = ctx.readingSection(p); return s ? 'sec-' + s[0] : null; }
-    });
-    var byId = {};
-    cards.forEach(function (c) { byId[c.id] = c; });
+    // ctx.guides and ctx.cardGuides may be functions: page guides arrive one chapter at a time (guide-loader.js).
+    function live(v) { return typeof v === 'function' ? v() : v; }
+    var cards = [], byId = {};
+    /* Rebuild the cards from the guides loaded so far. Card objects keep their identity; only their text is filled in. */
+    function hydrate() {
+      var built = L.buildCards(D, live(ctx.cardGuides || ctx.guides), {
+        readings: D.readings,
+        chapterForPage: function (p) { var c = ctx.chapterForPage(p); return c ? c.id : null; },
+        sectionForPage: function (p) { var s = ctx.readingSection(p); return s ? 'sec-' + s[0] : null; }
+      });
+      cards.length = 0;
+      built.forEach(function (c) {
+        if (byId[c.id]) c = Object.assign(byId[c.id], c); else byId[c.id] = c;
+        cards.push(c);
+      });
+    }
+    hydrate();
     var st = { reviewId: null, revealed: false, picked: null, mixed: null, pre: null, reviewSalt: ctx.newSalt(), openText: '' };
     var now = ctx.now || Date.now;
 
@@ -272,7 +283,7 @@
     /* ---------- 條件速查卡 ---------- */
     function sheet(c) {
       var chapters = c ? [c] : D.chapters;
-      var guides = ctx.guides || {};
+      var guides = live(ctx.guides) || {};
       var blocks = chapters.map(function (ch) {
         var rows = ch.lessons.map(function (l) {
           var math = window.EE_MATH && window.EE_MATH[l.id];
@@ -436,7 +447,7 @@
     }
 
     return {
-      store: store, cards: cards, byId: byId,
+      store: store, cards: cards, byId: byId, hydrate: hydrate,
       dueCount: dueCount, nextStep: nextStep, stepBar: stepBar,
       lessonMastery: lessonMastery, chapterMastery: chapterMastery, pctText: pctText,
       introduceLesson: introduceLesson, rateQuiz: rateQuiz, quizRecord: quizRecord, rateBlock: rateBlock, openSection: openSection,

@@ -40,6 +40,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Prepare SHA-512-verified local PDF.js assets
         run: bash scripts/prepare-pdfjs.sh
+      - name: Prepare the SHA-512-verified in-browser C compiler
+        run: node scripts/prepare-clang.mjs
       - name: Build the same package that Pages publishes
         run: bash scripts/build-site.sh
       - name: Run static site locally

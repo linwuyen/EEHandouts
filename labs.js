@@ -1,6 +1,6 @@
 (function () {
   'use strict';
-  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  var esc=window.EE_ESC;
   function k(id,name,min,max,step,value,unit){return {id:id,name:name,min:min,max:max,step:step,value:value,unit:unit}}
   var defs={
     pf:{name:'PF、相位差與諧波',hint:'固定輸入電壓 100 V RMS、基波電流 8 A RMS',knobs:[k('theta','基波相位差',0,90,5,0,'°'),k('thd','電流 THDi',0,100,5,75,'%')],note:'假設電壓為理想正弦波、THD 是相對基波 RMS。若電壓有諧波，此簡化公式不能直接套用。',compute:function(v){var a=Math.cos(v.theta*Math.PI/180),d=v.thd/100,P=800*a,S=800*Math.sqrt(1+d*d);return [['實功率 P',P.toFixed(0)+' W'],['視在功率 S',S.toFixed(0)+' VA'],['DPF',a.toFixed(3)],['整體 PF',(P/S).toFixed(3)]]}},
