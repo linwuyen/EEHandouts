@@ -15,15 +15,23 @@ async function run(label, fn) {
 }
 const text = (page, id) => page.locator('#' + id).textContent();
 const waitFor = (page, id, pattern, timeout = 60000) => page.waitForFunction(([i, p]) => new RegExp(p).test(document.getElementById(i).textContent), [id, pattern], {timeout});
+const COMPILER_FILES = ['bundle.js', 'llvm-resources.tar.gz', 'llvm.core.wasm.gz', 'llvm.core2.wasm.gz', 'llvm.core3.wasm.gz', 'llvm.core4.wasm.gz'];
+const isCompilerFile = url => /vendor\/clang\//.test(url);
+/* 頁面顯示「完成」時，最後一個 requestfinished 可能還沒送到，或它的 r.sizes() 還沒回來。
+ * 等到六個檔案都記下、而且每個發出的編譯器請求都已記錄才往下；逾時就照常往下，讓後面的斷言指出缺了哪個檔案。 */
+async function compilerSizesRecorded(sizes, compiler, timeout = 10000) {
+  const deadline = Date.now() + timeout;
+  while (Date.now() < deadline && !(compiler.stored === compiler.asked && COMPILER_FILES.every(f => sizes.has(f)))) await new Promise(r => setTimeout(r, 50));
+}
 
 try {
   for (const host of ['package']) {
     const ctx = await browser.newContext({viewport: {width: 390, height: 844}});
-    const page = await ctx.newPage(), errors = [], external = [], navigations = [], sizes = new Map();
+    const page = await ctx.newPage(), errors = [], external = [], navigations = [], sizes = new Map(), compiler = {asked: 0, stored: 0};
     page.on('pageerror', e => errors.push(String(e)));
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-    page.on('request', r => { if (!r.url().startsWith(BASE + '/game/')) external.push(r.url()); });
-    page.on('requestfinished', async r => { if (/vendor\/clang\//.test(r.url())) sizes.set(r.url().split('/').pop(), (await r.sizes()).responseBodySize); });
+    page.on('request', r => { if (!r.url().startsWith(BASE + '/game/')) external.push(r.url()); if (isCompilerFile(r.url())) compiler.asked++; });
+    page.on('requestfinished', async r => { if (isCompilerFile(r.url())) { sizes.set(r.url().split('/').pop(), (await r.sizes()).responseBodySize); compiler.stored++; } });
     page.on('framenavigated', f => { if (f === page.mainFrame()) navigations.push(f.url()); });
     const url = BASE + '/game/phase0.html';
 
@@ -40,7 +48,8 @@ try {
       await page.locator('#loadBtn').click();
       await waitFor(page, 'loadOut', '^完成', 120000);
       // 傳輸的是 .gz：總量要和頁面上寫的「約 27 MB」相符，而且沒有抓未壓縮的檔案。
-      assert.deepEqual([...sizes.keys()].sort(), ['bundle.js', 'llvm-resources.tar.gz', 'llvm.core.wasm.gz', 'llvm.core2.wasm.gz', 'llvm.core3.wasm.gz', 'llvm.core4.wasm.gz']);
+      await compilerSizesRecorded(sizes, compiler);
+      assert.deepEqual([...sizes.keys()].sort(), COMPILER_FILES);
       const total = [...sizes.values()].reduce((a, b) => a + b, 0);
       assert.ok(total > 26.5e6 && total < 27.9e6, 'compiler transfer is about 27 MB: ' + total);
       assert.match(await text(page, 'loadOut'), /預期下載 27\.2 MB、解開後 104\.1 MB/);
