@@ -100,6 +100,56 @@ try{
     await page.close();
   });
 
+  await run('搜尋：導讀還在下載時標示結果不完整，Enter 等載完才跳轉',async()=>{
+    const page=await ctx.newPage(),errors=[];
+    page.on('pageerror',err=>errors.push(err.message));
+    let hold=false;const waiting=[];
+    await page.route(/\/guides\/upper-(?!index)[^/]+\.js/,r=>hold?waiting.push(r):r.continue());
+    await page.goto(BASE+'/index.html#home');
+    await page.locator('#main-content h1').first().waitFor();
+    const phrase=await page.evaluate(async()=>{await window.EE_GUIDES.ensure({page:106});return window.EE_UPPER_PAGE_GUIDES[106].check.q.slice(0,12)});
+    await page.reload();
+    await page.locator('#main-content h1').first().waitFor();
+    hold=true;
+    await page.locator('#search-trigger').click();
+    await page.locator('#search-input').fill(phrase);
+    const note=page.locator('#search-results .search-note[role="status"]');
+    await note.waitFor();
+    assert.match(await note.textContent(),/正在載入其餘章節/);
+    assert.equal(await page.locator('#search-results .search-result').count(),0,'the phrase is only in a chapter that has not arrived');
+    assert.doesNotMatch(await page.locator('#search-results').textContent(),/沒有找到結果/,'a partial list is not reported as no match');
+    await page.locator('#search-input').press('Enter');
+    assert.equal(await page.locator('#search-overlay').isHidden(),false,'Enter waits for the full list');
+    assert.equal(await page.evaluate(()=>location.hash),'#home');
+    hold=false;for(const r of waiting)await r.continue();
+    await page.waitForFunction(()=>location.hash==='#slide/106');
+    assert.equal(await page.locator('#search-overlay').isHidden(),true);
+    assert.deepEqual(errors,[]);
+    await page.close();
+  });
+
+  await run('搜尋：導讀下載失敗會說明並可重試',async()=>{
+    const page=await ctx.newPage();
+    let block=true;
+    await page.route(/\/guides\/upper-(?!index)[^/]+\.js/,r=>block?r.abort():r.continue());
+    await page.goto(BASE+'/index.html#home');
+    await page.locator('#main-content h1').first().waitFor();
+    await page.locator('#search-trigger').click();
+    await page.locator('#search-input').fill('PWM');
+    const alert=page.locator('#search-results .search-note[role="alert"]');
+    await alert.waitFor();
+    assert.match(await alert.textContent(),/沒有載入成功/);
+    assert.ok(await page.locator('#search-results .search-result').count()>0,'what did load can still be searched');
+    const before=await page.locator('#search-results .search-result').count();
+    block=false;
+    await page.locator('button[data-action="retry-search-guides"]').click();
+    await page.waitForFunction(()=>!document.querySelector('#search-results .search-note'));
+    assert.ok(await page.locator('#search-results .search-result').count()>=before);
+    assert.equal(await page.evaluate(()=>window.EE_GUIDES.ready('all')),true);
+    assert.equal(await page.evaluate(()=>document.activeElement.id),'search-input','focus returns to the search box');
+    await page.close();
+  });
+
   await run('下載失敗會說明並可重試',async()=>{
     const page=await ctx.newPage();
     let block=true;
@@ -141,4 +191,4 @@ try{
   });
 }finally{await browser.close()}
 if(failures.length){console.error('FAILED:',failures.join(' | '));process.exit(1)}
-console.log('PASS guide loading chromium: index only on home, per-chapter fetch, due counts, search, retry, middle, fallback');
+console.log('PASS guide loading chromium: index only on home, per-chapter fetch, due counts, search, partial search, search retry, retry, middle, fallback');
