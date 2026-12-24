@@ -373,7 +373,16 @@
     var choices=choiceButtons('quiz:'+c.lessons[q.index].id,item,q.answer,'quiz-answer',q.salt);
     return '<div class="quiz-shell" style="--c:'+c.accent+'"><a class="back-link" href="'+chapterPath(c)+'">← 返回 '+e(c.title)+'</a><div class="page-header"><div class="eyebrow">KNOWLEDGE CHECK</div><h1>'+e(c.short)+' · 章末測驗</h1><p>每節一題，選完會顯示正確答案與原因。</p></div><div class="quiz-meter"><span>第 '+(q.index+1)+' / '+n+' 題</span><span>目前答對 '+q.score+' 題</span></div><div class="quiz-progress"><div class="progress-track"><div class="progress-fill" style="width:'+pct(q.index,n)+'%"></div></div></div><div class="panel quiz-card"><span class="pill">第 '+(q.index+1)+' 題</span><div class="quiz-prompt">'+e(item.q)+'</div><div class="quiz-choices">'+choices+'</div>'+(q.answer===null?'':'<div class="quiz-feedback">'+e(item.reason)+'</div><div style="margin-top:18px;text-align:right"><button class="btn btn-primary" data-action="quiz-next">'+(q.index===n-1?'查看結果':'下一題 →')+'</button></div>')+'</div></div>';
   }
-  function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;$('#menu-toggle').setAttribute('aria-expanded','false')}
+  // Narrow screens: the sidebar is a drawer over the page. Wide screens: the same button hides it, and the choice is kept.
+  var drawer=window.matchMedia('(max-width:880px)'),sideHidden=false;
+  try{sideHidden=localStorage.getItem('ee.sidebar')==='hidden'}catch(err){}
+  function syncMenu(){
+    var b=$('#menu-toggle'),open=drawer.matches?document.body.classList.contains('menu-open'):!sideHidden;
+    var label=drawer.matches?'開啟章節目錄':open?'收起側欄':'展開側欄';
+    document.body.classList.toggle('sidebar-hidden',sideHidden);
+    b.setAttribute('aria-expanded',String(open));b.setAttribute('aria-label',label);b.title=label;
+  }
+  function closeMenu(){document.body.classList.remove('menu-open');$('#sidebar-scrim').hidden=true;syncMenu()}
   // Which chapters of page guides a route shows. Review cards and the dashboard quote any chapter.
   function guideNeed(r,c,pg,isSource,sheetAll){
     if(!GL)return null;
@@ -469,7 +478,12 @@
     if(ev.key==='Enter'&&state.searchItems.length){ev.preventDefault();location.hash=state.searchItems[state.searchIndex].url;closeSearch()}
   });
   $('#search-results').addEventListener('click',function(ev){if(ev.target.closest('a'))closeSearch()});
-  $('#menu-toggle').addEventListener('click',function(){var opened=document.body.classList.toggle('menu-open');$('#sidebar-scrim').hidden=!opened;$('#menu-toggle').setAttribute('aria-expanded',String(opened))});
+  $('#menu-toggle').addEventListener('click',function(){
+    if(drawer.matches){var opened=document.body.classList.toggle('menu-open');$('#sidebar-scrim').hidden=!opened}
+    else{sideHidden=!sideHidden;try{localStorage.setItem('ee.sidebar',sideHidden?'hidden':'shown')}catch(err){}}
+    syncMenu();
+  });
+  drawer.addEventListener('change',closeMenu);
   $('#sidebar-scrim').addEventListener('click',closeMenu);
   $('#theme-toggle').addEventListener('click',function(){theme=theme==='light'?'dark':'light';document.documentElement.dataset.theme=theme;try{localStorage.setItem('ee.theme',theme)}catch(ev){}});
   document.addEventListener('keydown',function(ev){trapSearchTab(ev);if((ev.ctrlKey||ev.metaKey)&&ev.key.toLowerCase()==='k'){ev.preventDefault();openSearch()}else if(ev.key==='Escape'){if(!searchOverlay.hidden)closeSearch();else closeMenu()}});

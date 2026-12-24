@@ -2,27 +2,27 @@
 .page-guide{display:grid;gap:15px;margin-bottom:24px;min-width:0}
 .guide-intro,.guide-section{background:var(--paper);border:1px solid var(--line);border-radius:17px;padding:clamp(18px,3vw,30px);min-width:0}
 .guide-intro{background:var(--paper);border-top:4px solid var(--accent)}
-.guide-intro small{font-size:11px;letter-spacing:.12em;font-weight:800;color:var(--accent)}
+.guide-intro small{font-size:calc(11px*var(--fs));letter-spacing:.12em;font-weight:800;color:var(--accent)}
 .guide-intro h2{font-size:clamp(23px,2.7vw,32px);margin:9px 0 17px}
 .guide-intro p,.guide-section p{line-height:1.9;margin:0 0 13px}
 .guide-intro p:last-child,.guide-section p:last-child{margin-bottom:0}
 .guide-takeaway{background:var(--paper-2);border-left:3px solid var(--accent);padding:13px 16px;border-radius:0 10px 10px 0}
-.guide-source{font-size:12px;color:var(--muted)}
-.guide-section h3{font-size:19px;margin:0 0 15px}
+.guide-source{font-size:calc(12px*var(--fs));color:var(--muted)}
+.guide-section h3{font-size:calc(19px*var(--fs));margin:0 0 15px}
 .guide-steps{list-style:none;padding:0;counter-reset:step;display:grid;gap:12px}
 .guide-steps li{counter-increment:step;position:relative;background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:12px 14px 12px 48px}
 .guide-steps li:before{content:counter(step,decimal-leading-zero);position:absolute;top:12px;left:14px;color:var(--accent);font-weight:800}
 .guide-steps li strong{display:block;margin-bottom:5px}
-.guide-steps li p{color:var(--muted);font-size:14px;margin:0}
+.guide-steps li p{color:var(--muted);font-size:calc(14px*var(--fs));margin:0}
 .guide-phase-bar{display:flex;border-radius:7px;overflow:hidden;height:16px;background:var(--paper-3);margin:18px 0 8px}
 .guide-phase-bar span{display:block;height:100%;background:var(--accent);flex-shrink:0}
 .guide-phase-bar .guide-phase-1{background:var(--good)}
 .guide-phase-bar .guide-phase-2{background:var(--warn)}
-.guide-phases{font-size:12px;color:var(--muted)}
+.guide-phases{font-size:calc(12px*var(--fs));color:var(--muted)}
 .guide-equations{display:grid;gap:10px}
 .guide-equation{min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--paper-2);padding:15px}
-.guide-equation h4{font-size:14px;margin:0 0 10px}
-.guide-equation p{font-size:13px;color:var(--muted);margin:6px 0 0}
+.guide-equation h4{font-size:calc(14px*var(--fs));margin:0 0 10px}
+.guide-equation p{font-size:calc(13px*var(--fs));color:var(--muted);margin:6px 0 0}
 .guide-math{display:none;overflow-x:auto;overflow-y:hidden;max-width:100%;padding:5px 0 12px;overscroll-behavior-x:contain}
 .guide-math-fallback{display:block;font-weight:700;overflow-wrap:anywhere;line-height:1.8}
 .guide-equation.guide-ready .guide-math{display:block}
@@ -36,7 +36,7 @@
 .guide-check summary:focus-visible,.guide-link:focus-visible{outline:3px solid var(--ring);outline-offset:3px}
 .guide-check p{margin:12px 0 0}
 .guide-link{display:inline-block;color:var(--accent);font-weight:750;overflow-wrap:anywhere}
-@media(max-width:610px){.guide-intro,.guide-section{padding:19px 16px}.guide-steps li{padding-left:43px}.guide-math{font-size:15px}}
+@media(max-width:610px){.guide-intro,.guide-section{padding:19px 16px}.guide-steps li{padding-left:43px}.guide-math{font-size:calc(15px*var(--fs))}}
 
 /* Long Boost KVL expressions must scroll INSIDE their formula card, never
    inflate the page-wide intrinsic grid track on 320px devices. */
