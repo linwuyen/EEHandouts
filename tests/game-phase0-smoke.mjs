@@ -40,7 +40,11 @@ try {
       await page.locator('#loadBtn').click();
       await waitFor(page, 'loadOut', '^完成', 120000);
       // 傳輸的是 .gz：總量要和頁面上寫的「約 27 MB」相符，而且沒有抓未壓縮的檔案。
-      assert.deepEqual([...sizes.keys()].sort(), ['bundle.js', 'llvm-resources.tar.gz', 'llvm.core.wasm.gz', 'llvm.core2.wasm.gz', 'llvm.core3.wasm.gz', 'llvm.core4.wasm.gz']);
+      const expected = ['bundle.js', 'llvm-resources.tar.gz', 'llvm.core.wasm.gz', 'llvm.core2.wasm.gz', 'llvm.core3.wasm.gz', 'llvm.core4.wasm.gz'];
+      // 頁面顯示「完成」時，最後一個檔案的 requestfinished 事件與 sizes() 可能還沒回到這裡；等紀錄追上再比對。
+      // 真的少抓檔案時，等到逾時後下面的比對照樣會失敗。
+      for (const until = Date.now() + 10000; sizes.size < expected.length && Date.now() < until;) await page.waitForTimeout(50);
+      assert.deepEqual([...sizes.keys()].sort(), expected);
       const total = [...sizes.values()].reduce((a, b) => a + b, 0);
       assert.ok(total > 26.5e6 && total < 27.9e6, 'compiler transfer is about 27 MB: ' + total);
       assert.match(await text(page, 'loadOut'), /預期下載 27\.2 MB、解開後 104\.1 MB/);
