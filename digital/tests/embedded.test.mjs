@@ -111,11 +111,39 @@ test('flash: programming only clears bits and wraps inside a page', () => {
   assert.deepEqual(m.pageChunks(240, 1000, 256).map((c) => c.length), [16, 256, 256, 256, 216]);
 });
 
+test('DMA chain: source of every word, round-robin order and cycle count', () => {
+  const ok = m.dmaChain({ arriveUs: 5.5, triggerUs: 7, method: 'copy' });
+  assert.equal(ok.length, 12);
+  assert.deepEqual(ok.map((c, i) => c === 'local' ? i : -1).filter((i) => i >= 0), [4, 5, 6]);
+  assert.ok(ok.every((c) => c === 'local' || c === 'new'));
+  assert.ok(m.dmaChain({ arriveUs: 8, triggerUs: 7, method: 'pieces' }).includes('old'));
+  assert.ok(m.dmaChain({ arriveUs: 7, triggerUs: 7, method: 'copy' }).includes('old'));
+  assert.ok(m.dmaChain({ arriveUs: 5, triggerUs: 7, method: 'reverse' }).includes('wrong'));
+  assert.deepEqual([0, 1, 2, 5].map((b) => m.dmaOrder(b, [1, 2, 3]).join('')), ['123', '231', '312', '123']);
+});
+test('SPI slave: one late reply shifts every later answer unless the link recovers', () => {
+  const base = { gapUs: 15, serviceUs: 5 };
+  assert.equal(m.spiExchange({ ...base, stallUs: 0, recover: false }).wrong, 0);
+  const shifted = m.spiExchange({ ...base, stallUs: 20, recover: false });
+  assert.deepEqual([shifted.rows[3].got, shifted.rows[4].got, shifted.tailWrong], [null, 3, true]);
+  const fixed = m.spiExchange({ ...base, stallUs: 20, recover: true });
+  assert.deepEqual([fixed.wrong, fixed.tailWrong], [1, false]);
+  // 答案剛好在下一筆開始時才放好，算來不及。
+  assert.ok(m.spiExchange({ gapUs: 5, serviceUs: 5, stallUs: 0, recover: false }).wrong > 0);
+});
+test('main-loop slicing and the second-completion rule', () => {
+  assert.deepEqual(m.sliceLoop({ total: 4000, itemUs: 0.5, otherUs: 16, chunk: 56 }), { pieceUs: 28, loopUs: 44, laps: 72, totalUs: 3168 });
+  const first = m.applyMoment({ writeUs: 34, wait: 1 });
+  assert.deepEqual([first.fresh, first.believeUs, first.effectiveUs], [false, 37, 64]);
+  for (let writeUs = 0; writeUs < 64; writeUs += 0.5) assert.equal(m.applyMoment({ writeUs, wait: 2 }).fresh, true, 'write at ' + writeUs);
+});
+
 // 獨立手算的標準答案。
 const hand = {
   'emb-packet-share': 75, 'emb-dma-swap': 160, 'emb-link-time': 11.4583, 'emb-core-seq': 5, 'emb-sdram-cycles': 5, 'emb-sdram-col': 9,
   'emb-acq-window': 450.5, 'emb-cal-inverse': 25.4054, 'emb-wave-off': 45, 'emb-bringup-energy': 9.9, 'emb-bench-alias': 0.5,
   'emb-hrpwm-steps': 12, 'emb-link-frame': 2.4, 'emb-ring-arrival': 8.5, 'emb-flash-pages': 4,
+  'emb-chain-time': 1.1, 'emb-spi-gap': 23, 'emb-slice-chunk': 50, 'emb-slice-total': 2.4, 'emb-done-second': 101,
 };
 test('exercises: hand-computed answers, unique ids, one correct option', () => {
   const all = Object.values(embeddedExercises).flat();

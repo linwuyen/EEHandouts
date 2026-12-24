@@ -1,9 +1,10 @@
 // 「動手練習」：計算題即時判分，選擇題附說明。答對紀錄只存在目前瀏覽器。
 import { exercises as measureExercises, checkAnswer } from './exercises.js';
 import { embeddedExercises } from '../embedded/exercises.js';
+import { protectExercises } from '../protect/exercises.js';
 import '../../escape-html.js';
 
-const exercises = { ...measureExercises, ...embeddedExercises };
+const exercises = { ...measureExercises, ...embeddedExercises, ...protectExercises };
 const STORE_KEY = 'ee.digital.exercises';
 const esc = globalThis.EE_ESC;
 const readSolved = () => {

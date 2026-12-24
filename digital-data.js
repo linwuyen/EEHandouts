@@ -1,5 +1,5 @@
 /* EE Handouts · 數位控制與量測：分冊設定。
- * 三章內容在 digital-control-data.js（CH01 數位控制迴路）、digital-measure-data.js（CH02 量測鏈與校正）與 digital-embedded-data.js（CH03 韌體實作）。
+ * 四章內容在 digital-control-data.js（CH01 數位控制迴路）、digital-measure-data.js（CH02 量測鏈與校正）、digital-embedded-data.js（CH03 韌體實作）與 digital-protect-data.js（CH04 感測、保護與輸出控制）。
  * 這一冊沒有講義頁碼（noPages）；所有例子都是教學虛構，模型不代表任何實機。 */
 window.EE_DATA = {
   version: '2026-12-21',

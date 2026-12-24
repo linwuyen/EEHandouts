@@ -163,5 +163,5 @@
 .dg-measure .ms-learn{font-size:calc(12px*var(--fs));color:#5e775c;margin-top:10px}
 @media(max-width:680px){.dg-measure .ms-detail-grid{grid-template-columns:1fr}}
 
-/* 韌體實作章：手機上 SVG 會縮小，把圖內文字放大補回來 */
-@media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"],[data-viz="hrpwm"],[data-viz="link"],[data-viz="ring"]) svg text{font-size:20px}.dg-measure .viz:is([data-viz="memory"],[data-viz="flash"]) svg text{font-size:18px}}
+/* 韌體實作與感測保護章：手機上 SVG 會縮小，把圖內文字放大補回來 */
+@media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"],[data-viz="hrpwm"],[data-viz="link"],[data-viz="ring"],[data-viz="slice"],[data-viz="done"],[data-viz="spi"],[data-viz="sense"],[data-viz="remote"],[data-viz="window"],[data-viz="fault"],[data-viz="ramp"]) svg text{font-size:20px}.dg-measure .viz:is([data-viz="memory"],[data-viz="flash"],[data-viz="chain"]) svg text{font-size:18px}}
