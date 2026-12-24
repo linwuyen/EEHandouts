@@ -28,7 +28,7 @@ assert.deepEqual(Array.from(D.chapters, c => c.id), ['dctl', 'dmeas', 'demb']);
 const expected = {
   dctl: ['dctl-architecture', 'dctl-timing', 'dctl-feedback', 'dctl-pi', 'dctl-iir', 'dctl-dds', 'dctl-protection', 'dctl-verification', 'dctl-lab-time', 'dctl-lab-freq', 'dctl-lab-delay'],
   dmeas: ['dmeas-pipeline', 'dmeas-accumulate', 'dmeas-first-test', 'dmeas-calibration', 'dmeas-branch', 'dmeas-power', 'dmeas-evidence', 'dmeas-roadmap'],
-  demb: ['demb-packet', 'demb-dma', 'demb-link-debug', 'demb-multicore', 'demb-sdram', 'demb-acq', 'demb-output-cal', 'demb-wave-core', 'demb-bringup', 'demb-bench']
+  demb: ['demb-packet', 'demb-dma', 'demb-link-debug', 'demb-fast-link', 'demb-ring', 'demb-multicore', 'demb-sdram', 'demb-flash', 'demb-acq', 'demb-output-cal', 'demb-hrpwm', 'demb-wave-core', 'demb-bringup', 'demb-bench']
 };
 const icons = ['wave', 'magnet', 'pulse', 'chip', 'rectifier', 'triphase', 'signal'];
 const lessons = [];
@@ -58,7 +58,7 @@ for (const c of D.chapters) {
     }
   }
 }
-assert.equal(lessons.length, 29);
+assert.equal(lessons.length, 33);
 assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length, 'lesson ids are unique');
 
 // Text fields are HTML-escaped on render, so markup or Markdown would show up literally.

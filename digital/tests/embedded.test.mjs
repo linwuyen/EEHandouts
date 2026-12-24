@@ -68,10 +68,54 @@ test('acquisition window and shutdown numbers match the lesson text', () => {
   assert.deepEqual(m.shutdown('fault', 0), { command: 0, enabled: false });
 });
 
+test('high-resolution PWM: worked example, and a stale scale factor breaks monotonicity', () => {
+  const e = m.hrEdge(746);
+  assert.deepEqual([e.ticks, e.steps, e.coarseNs], [93, 13, 744]);
+  assert.ok(Math.abs(e.edgeNs - 746.08) < 1e-9);
+  assert.equal(m.stepsPerTick(160), 50);
+  assert.equal(m.stepsPerTick(200), 40);
+  assert.ok(Math.abs(m.boundaryJump(160, 50)) < 0.01);
+  assert.ok(Math.abs(m.boundaryJump(200, 40)) < 0.01);
+  assert.ok(Math.abs(m.boundaryJump(200, 50) + 2) < 0.01);
+  assert.ok(Math.abs(m.boundaryJump(120, 50) - 2) < 0.01);
+});
+
+test('serial frame time counts the fields every lane repeats; delay window is centred', () => {
+  assert.deepEqual([m.linkFrame({ words: 12, lanes: 2 }).edges, m.linkFrame({ words: 12, lanes: 2 }).us], [128, 1.6]);
+  assert.deepEqual([m.linkFrame({ words: 12, lanes: 1 }).edges, m.linkFrame({ words: 12, lanes: 1 }).us], [232, 2.9]);
+  assert.deepEqual([m.linkFrame({ words: 1, lanes: 2 }).us, m.linkFrame({ words: 1, lanes: 2 }).payloadMbps], [0.5, 32]);
+  assert.deepEqual(m.tapWindow(0), { first: -7, last: 7, center: 0 });
+  assert.deepEqual(m.tapWindow(5), { first: 3, last: 17, center: 10 });
+  assert.equal(m.samplePoint(5, 0).ok, false);
+  for (let s = -8; s <= 8; s += 0.5) assert.ok(m.samplePoint(s, m.tapWindow(s).center).ok, `skew ${s}`);
+});
+
+test('ring arrivals, capacity and late nodes match the lesson', () => {
+  const r = m.ringSchedule({ nodes: 3, updateUs: 12 });
+  assert.equal(r.words, 11);
+  [3.5, 5.4, 7.3, 9.2].forEach((t, k) => assert.ok(Math.abs(r.arrivals[k] - t) < 1e-9));
+  assert.deepEqual(m.ringSchedule({ nodes: 3, updateUs: 7 }).late, [false, false, true, true]);
+  const five = m.ringSchedule({ nodes: 5, updateUs: 20 });
+  assert.deepEqual([five.words, five.fits], [15, true]);
+  assert.ok(Math.abs(five.arrivals.at(-1) - 15.4) < 1e-9);
+  assert.equal(m.ringSchedule({ nodes: 6, updateUs: 20 }).fits, false);
+});
+
+test('flash: programming only clears bits and wraps inside a page', () => {
+  assert.equal(m.flashWrite([0x5a], 0, [0xa7], { page: 1, split: true }).memory[0], 0x02);
+  const blank = Array(32).fill(0xff), data = [1, 2, 3, 4, 5, 6, 7, 8];
+  const wrapped = m.flashWrite(blank, 5, data, { page: 8, split: false });
+  assert.deepEqual(wrapped.memory.slice(0, 9), [4, 5, 6, 7, 8, 1, 2, 3, 0xff]);
+  const good = m.flashWrite(blank, 5, data, { page: 8, split: true });
+  assert.deepEqual([good.memory.slice(5, 13), good.programs], [data, 2]);
+  assert.deepEqual(m.pageChunks(240, 1000, 256).map((c) => c.length), [16, 256, 256, 256, 216]);
+});
+
 // 獨立手算的標準答案。
 const hand = {
   'emb-packet-share': 75, 'emb-dma-swap': 160, 'emb-link-time': 11.4583, 'emb-core-seq': 5, 'emb-sdram-cycles': 5, 'emb-sdram-col': 9,
   'emb-acq-window': 450.5, 'emb-cal-inverse': 25.4054, 'emb-wave-off': 45, 'emb-bringup-energy': 9.9, 'emb-bench-alias': 0.5,
+  'emb-hrpwm-steps': 12, 'emb-link-frame': 2.4, 'emb-ring-arrival': 8.5, 'emb-flash-pages': 4,
 };
 test('exercises: hand-computed answers, unique ids, one correct option', () => {
   const all = Object.values(embeddedExercises).flat();

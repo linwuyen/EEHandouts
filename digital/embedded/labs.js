@@ -2,7 +2,8 @@
 import { fmt, linear } from '../measure/viz-util.js';
 import {
   HEADER, COMMANDS, buildPacket, parsePacket, flipBit, bufferBudget, initialCore, coreEvent,
-  memoryTest, physicalCell, acquisition, shutdown,
+  memoryTest, physicalCell, acquisition, shutdown, hrEdge, stepsPerTick, boundaryJump,
+  linkFrame, samplePoint, tapWindow, ringSchedule, RING_MAX_WORDS, flashWrite,
 } from './model.js';
 
 const hex = (w) => w.toString(16).toUpperCase().padStart(4, '0');
@@ -190,14 +191,137 @@ ${readout([['zero', '命令到 0'], ['off', '開關元件關閉'], ['report', '�
   host.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.kind; draw(last); }));
 }
 
+export function hrpwmLab(host) {
+  host.innerHTML = frame('hrpwm', 'LAB · 微調步', '同一個命令，邊緣真的走到那裡嗎？',
+    '教學電源：輸入 48 V、開關週期 2000 ns、計數器每格 8 ns。程式原本量到每步 160 ps，也就是每格 50 步。',
+    `<div class="viz-controls" role="group" aria-label="每格步數的來源"><button type="button" data-cal="old">沿用原本的 50 步</button><button type="button" data-cal="new">依現況重新估計</button></div>
+<div class="viz-controls">${slider('target', '想要的脈寬', 744, 768, 0.5, 750, 'ns')}${slider('stepPs', '實際每步長度', 120, 300, 10, 160, 'ps')}</div>
+<svg viewBox="0 0 560 230" role="img" aria-label="想要的脈寬與實際脈寬的關係"></svg>
+${readout([['steps', '計數格＋微調步'], ['edge', '實際脈寬'], ['coarse', '只用整格的電壓誤差'], ['fine', '加上微調的電壓誤差']])}
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>`);
+  const set = setter(host);
+  let cal = 'old', last = null;
+  const draw = (v) => {
+    last = v;
+    host.querySelectorAll('[data-cal]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.cal === cal)));
+    const opt = { stepPs: v.stepPs, assumedSteps: cal === 'new' ? stepsPerTick(v.stepPs) : 50 };
+    const e = hrEdge(v.target, opt), mv = (ns) => `${fmt(ns / 2000 * 48000, 1)} mV`;
+    set('steps', `${e.ticks} 格＋${e.steps} 步`); set('edge', `${fmt(e.edgeNs, 2)} ns`);
+    set('coarse', mv(e.coarseNs - v.target)); set('fine', mv(e.edgeNs - v.target));
+    const jump = boundaryJump(v.stepPs, opt.assumedSteps);
+    setStatus(host, Math.abs(jump) < 0.5 ? 'ok' : 'bad', Math.abs(jump) < 0.5 ? '每格步數正確，跨過整格時平順。'
+      : jump < 0 ? `跨過整格時，命令變大，脈寬反而縮短 ${fmt(-jump, 1)} ns。` : `跨過整格時，脈寬一次跳 ${fmt(jump, 1)} ns。`);
+    const x = linear([744, 768], [60, 545]), y = linear([744, 772], [185, 15]);
+    const pts = Array.from({ length: 481 }, (_, k) => 744 + k * 0.05).map((t, k) => `${k ? 'L' : 'M'}${x(t).toFixed(1)},${y(hrEdge(t, opt).edgeNs).toFixed(1)}`).join('');
+    host.querySelector('svg').innerHTML = `<g class="axis"><line x1="60" y1="185" x2="545" y2="185"/><line x1="60" y1="10" x2="60" y2="185"/></g>
+${[752, 760, 768].map((t) => `<line class="gridline" x1="${x(t)}" y1="10" x2="${x(t)}" y2="185"/>`).join('')}
+${[744, 752, 760].map((t) => `<line x1="${x(t)}" y1="${y(t)}" x2="${x(t + 8)}" y2="${y(t)}" stroke="#9aa89c" stroke-width="2" stroke-dasharray="5 3"/>`).join('')}
+<path d="${pts}" fill="none" stroke="#2a6fb0" stroke-width="2.5"/><circle cx="${x(v.target)}" cy="${y(e.edgeNs)}" r="5" fill="#c4612d"/>
+<text x="66" y="24" font-size="13">實際脈寬</text><text x="540" y="${y(760) + 20}" text-anchor="end" font-size="13">虛線：只用整格</text>
+${[744, 752, 760, 768].map((t) => `<text x="${x(t)}" y="204" text-anchor="${t === 768 ? 'end' : 'middle'}" font-size="13">${t}</text>`).join('')}<text x="300" y="225" text-anchor="middle" font-size="13">想要的脈寬（ns）</text>`;
+  };
+  bindSliders(host, draw);
+  host.querySelectorAll('[data-cal]').forEach((b) => b.addEventListener('click', () => { cal = b.dataset.cal; draw(last); }));
+}
+
+export function linkLab(host) {
+  host.innerHTML = frame('link', 'LAB · 時間差與框架', '把取樣點移回資料中間',
+    '教學線路：時脈 40 MHz，每個邊緣送一位元，所以一位元 12.5 ns。取樣點離資料變換處不到 2.5 ns 就可能讀錯。延遲每格 0.5 ns；正的延後時脈，負的延後資料。',
+    `<div class="viz-controls">${slider('skew', '資料比時脈晚到', -8, 8, 0.5, 5, 'ns')}${slider('tap', '延遲設定', -31, 31, 1, 0, '格')}</div>
+<svg viewBox="0 0 560 170" role="img" aria-label="一個位元內的取樣點，以及可用的延遲設定範圍"></svg>
+<div class="viz-controls"><button type="button" data-train>自動掃描並取中間</button></div>
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>
+<div class="viz-controls">${slider('words', '每框架字數', 1, 16, 1, 12, '字')}${slider('lanes', '資料線數', 1, 2, 1, 2, '條')}</div>
+${readout([['edges', '時脈邊緣數'], ['time', '框架時間'], ['rate', '實際資料速率']])}`);
+  const set = setter(host), tapInput = host.querySelector('[data-in="tap"]');
+  let window = null;
+  bindSliders(host, (v) => {
+    const s = samplePoint(v.skew, v.tap);
+    window = tapWindow(v.skew);
+    setStatus(host, s.ok ? 'ok' : 'bad', `可用範圍 ${window.first} 到 ${window.last} 格，中間是 ${window.center}。${s.ok ? '目前讀得到。' : '目前取樣點太靠近資料變換處，會出現 CRC 錯誤。'}`);
+    const f = linkFrame(v);
+    set('edges', String(f.edges)); set('time', `${fmt(f.us, 2)} µs`); set('rate', `${fmt(f.payloadMbps, 0)} Mbps`);
+    const x = linear([-12.5, 25], [20, 540]), t = linear([-31, 31], [90, 540]);
+    host.querySelector('svg').innerHTML = `${[-1, 0, 1].map((k) => `<rect x="${x(k * 12.5)}" y="25" width="${x(12.5) - x(0)}" height="40" fill="#fbe9e7" stroke="#c9d7bd"/><rect x="${x(k * 12.5 + 2.5)}" y="25" width="${x(10) - x(2.5)}" height="40" fill="${k ? '#eef5ec' : '#cfe5d3'}"/><text x="${x(k * 12.5 + 6.25)}" y="17" text-anchor="middle" font-size="13">${['前一位元', '要讀的位元', '後一位元'][k + 1]}</text>`).join('')}
+<line x1="${x(s.ns)}" y1="20" x2="${x(s.ns)}" y2="78" stroke="#b3261e" stroke-width="3"/><text x="${Math.min(500, Math.max(50, x(s.ns)))}" y="96" text-anchor="middle" font-size="13">取樣點</text>
+<text x="4" y="133" font-size="13">延遲設定</text><rect x="90" y="120" width="450" height="16" rx="3" fill="#fbe9e7"/><rect x="${t(window.first)}" y="120" width="${t(window.last) - t(window.first)}" height="16" fill="#8fc09a"/><line x1="${t(v.tap)}" y1="114" x2="${t(v.tap)}" y2="142" stroke="#b3261e" stroke-width="3"/>
+${[-31, 0, 31].map((k) => `<text x="${t(k)}" y="160" text-anchor="${k > 0 ? 'end' : k ? 'start' : 'middle'}" font-size="13">${k}</text>`).join('')}`;
+  });
+  host.querySelector('[data-train]').addEventListener('click', () => { tapInput.value = String(window.center); tapInput.dispatchEvent(new Event('input')); });
+}
+
+export function ringLab(host) {
+  host.innerHTML = frame('ring', 'LAB · 一圈接力', '最後一台收到之前，誰都不要先更新',
+    '教學系統：控制週期 25 µs，主機在 2 µs 開始送，每站處理 0.4 µs。框架有主機 5 個字，加每台從機 2 個字，最多 16 字。',
+    `<div class="viz-controls">${slider('nodes', '從機台數', 1, 6, 1, 3, '台')}${slider('updateUs', '共同更新時刻', 3, 25, 0.5, 12, 'µs')}</div>
+<svg viewBox="0 0 560 262" role="img" aria-label="各台收到資料的時間與共同更新時刻"></svg>
+${readout([['words', '框架字數'], ['frame', '框架時間'], ['last', '最後收到的時間'], ['spread', '若收到就更新，從機先後差']])}
+<div style="margin-top:12px" role="status" aria-live="polite"><span data-status class="viz-status idle"></span></div>`);
+  const set = setter(host);
+  bindSliders(host, (v) => {
+    const r = ringSchedule(v), last = r.arrivals.at(-1), late = r.late.filter(Boolean).length;
+    set('words', `${r.words} / ${RING_MAX_WORDS}`); set('frame', r.fits ? `${fmt(r.frameUs, 2)} µs` : '—');
+    set('last', r.fits ? `${fmt(last, 1)} µs` : '—'); set('spread', r.fits ? `${fmt(r.arrivals[v.nodes - 1] - r.arrivals[0], 1)} µs` : '—');
+    setStatus(host, r.fits && !late ? 'ok' : 'bad', !r.fits ? '一個框架放不下。要減少欄位、分兩個框架，或輪流回報。'
+      : late ? `有 ${late} 台在更新時刻還沒收到，會拿舊資料和別台的新資料一起輸出。` : `全部都收到了，還留 ${fmt(v.updateUs - last, 1)} µs 餘裕。`);
+    const x = linear([0, 25], [90, 545]);
+    host.querySelector('svg').innerHTML = `${r.fits ? r.arrivals.map((t, k) => {
+      const y = 12 + k * 30;
+      return `<text x="4" y="${y + 16}" font-size="13">${k < v.nodes ? `從機 ${k + 1}` : '回主機'}</text><rect x="${x(t - r.frameUs)}" y="${y}" width="${x(r.frameUs) - x(0)}" height="22" rx="3" fill="${r.late[k] ? '#efb8b1' : '#cfe5d3'}"/><text x="${x(t) + 6}" y="${y + 16}" font-size="13">${fmt(t, 1)}</text>`;
+    }).join('') : `<text x="320" y="110" text-anchor="middle" font-size="13">${r.words} 字，超過 ${RING_MAX_WORDS} 字</text>`}
+<g class="axis"><line x1="90" y1="222" x2="545" y2="222"/></g>${[0, 5, 10, 15, 20, 25].map((t) => `<text x="${x(t)}" y="240" text-anchor="${t === 25 ? 'end' : 'middle'}" font-size="13">${t}</text>`).join('')}<text x="318" y="258" text-anchor="middle" font-size="13">週期內的時間（µs）</text>
+<line x1="${x(v.updateUs)}" y1="4" x2="${x(v.updateUs)}" y2="222" stroke="#b3261e" stroke-width="2" stroke-dasharray="4 3"/>`;
+  });
+}
+
+export function flashLab(host) {
+  const PAGE = 8;
+  host.innerHTML = frame('flash', 'LAB · 抹除與換頁', '寫進去，再讀出來，一樣嗎？',
+    '縮小版快閃記憶體：每頁 8 格、共 4 頁，數字以十六進位顯示。寫入的資料從 A1 開始依序增加。',
+    `<div class="viz-controls" role="group" aria-label="寫入前的內容"><button type="button" data-erased="1">先抹除（全部 FF）</button><button type="button" data-erased="0">不抹除（留著舊資料 5A）</button></div>
+<div class="viz-controls" role="group" aria-label="寫入方式"><button type="button" data-split="0">一口氣寫完</button><button type="button" data-split="1">依頁切開</button></div>
+<div class="viz-controls">${slider('address', '起始位址', 0, 16, 1, 5, '')}${slider('length', '寫入長度', 1, 16, 1, 8, '格')}</div>
+<svg viewBox="0 0 560 190" role="img" aria-label="寫入後每一格的內容"></svg>
+${readout([['programs', '寫入指令次數'], ['wrong', '沒寫對的格數'], ['damaged', '範圍外被改到的格數']])}
+<p class="viz-note" data-note role="status" aria-live="polite"></p>`);
+  const set = setter(host), hex2 = (b) => b.toString(16).toUpperCase().padStart(2, '0');
+  let erased = true, split = false, last = null;
+  const draw = (v) => {
+    last = v;
+    host.querySelectorAll('[data-erased]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.erased === '1') === erased)));
+    host.querySelectorAll('[data-split]').forEach((b) => b.setAttribute('aria-pressed', String((b.dataset.split === '1') === split)));
+    const before = Array(32).fill(erased ? 0xff : 0x5a);
+    const data = Array.from({ length: v.length }, (_, i) => 0xa1 + i);
+    const r = flashWrite(before, v.address, data, { page: PAGE, split });
+    let wrong = 0, damaged = 0;
+    host.querySelector('svg').innerHTML = r.memory.map((value, cell) => {
+      const i = cell - v.address, wanted = i >= 0 && i < v.length;
+      const bad = wanted ? value !== data[i] : value !== before[cell];
+      if (bad) wanted ? wrong++ : damaged++;
+      const cx = 8 + (cell % PAGE) * 68, cy = 6 + Math.floor(cell / PAGE) * 45;
+      return `<rect x="${cx}" y="${cy}" width="64" height="39" rx="4" fill="${bad ? '#efb8b1' : wanted ? '#cfe5d3' : '#f1f1ec'}" stroke="${wanted ? '#146b5d' : '#c9d7bd'}"/><text x="${cx + 32}" y="${cy + 25}" text-anchor="middle" font-size="14">${hex2(value)}</text>`;
+    }).join('');
+    set('programs', String(r.programs)); set('wrong', String(wrong)); set('damaged', String(damaged));
+    host.querySelector('[data-note]').textContent = !wrong && !damaged ? '讀回來和寫入的一樣。綠框是應該寫入的範圍。'
+      : !erased ? '沒有先抹除：寫入只能把 1 變成 0，結果是新舊資料逐位元 AND。' : '超過頁尾的資料沒有到下一頁，而是繞回同一頁的開頭。';
+  };
+  bindSliders(host, draw);
+  host.querySelectorAll('[data-erased]').forEach((b) => b.addEventListener('click', () => { erased = b.dataset.erased === '1'; draw(last); }));
+  host.querySelectorAll('[data-split]').forEach((b) => b.addEventListener('click', () => { split = b.dataset.split === '1'; draw(last); }));
+}
+
 export const EMBEDDED = {
   'demb-packet': packetLab,
   'demb-dma': bufferLab,
   'demb-link-debug': null,
+  'demb-fast-link': linkLab,
+  'demb-ring': ringLab,
   'demb-multicore': coreLab,
   'demb-sdram': memoryLab,
+  'demb-flash': flashLab,
   'demb-acq': acquisitionLab,
   'demb-output-cal': null,
+  'demb-hrpwm': hrpwmLab,
   'demb-wave-core': shutdownLab,
   'demb-bringup': null,
   'demb-bench': null,
