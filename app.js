@@ -451,14 +451,27 @@
     return items.filter(function(x){return (x.text+' '+x.subtitle).toLowerCase().includes(s)}).sort(function(a,b){function score(x){return (x.title.toLowerCase().startsWith(s)?3:0)+(x.title.toLowerCase().includes(s)?2:0)+(x.type==='lesson'?1:0)}return score(b)-score(a)}).slice(0,35);
   }
   function drawSearch(){
-    var items=state.searchItems;
-    $('#search-results').innerHTML=items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>';
+    var items=state.searchItems,note='';
+    if(state.searchGuides==='loading')note='<div class="result-group search-note" role="status">正在載入其餘章節的逐頁導讀，結果還不完整…</div>';
+    else if(state.searchGuides==='failed')note='<div class="search-empty search-note" role="alert">部分逐頁導讀沒有載入成功，結果可能不完整。請確認網路後再試一次。<br><button type="button" class="btn" data-action="retry-search-guides">重新載入</button></div>';
+    $('#search-results').innerHTML=note+(items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):note?'':'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>');
   }
   function refreshSearch(){state.searchItems=searchItems(searchInput.value);state.searchIndex=0;drawSearch()}
   function openSearch(){
     state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus();
-    // Search covers every page guide: fetch the rest, then search again with what was typed meanwhile.
-    if(GL&&!GL.ready('all'))GL.ensure('all').then(function(){if(!searchOverlay.hidden)refreshSearch()},function(){});
+    loadSearchGuides();
+  }
+  // Search covers every page guide. Until the rest arrive the list is partial: say so, and hold Enter
+  // (state.searchGo) so it acts on the complete list. A failed download is shown with a way to retry.
+  function loadSearchGuides(){
+    if(!GL||GL.ready('all')){state.searchGuides='';return}
+    state.searchGuides='loading';state.searchGo=false;drawSearch();
+    GL.ensure('all').then(function(){
+      state.searchGuides='';
+      if(searchOverlay.hidden)return;
+      var go=state.searchGo;state.searchGo=false;refreshSearch();
+      if(go&&state.searchItems.length){location.hash=state.searchItems[0].url;closeSearch()}
+    },function(){state.searchGuides='failed';state.searchGo=false;if(!searchOverlay.hidden)drawSearch()});
   }
   function closeSearch(){searchOverlay.hidden=true;if(state.lastFocus&&state.lastFocus.focus)state.lastFocus.focus()}
   function trapSearchTab(ev){
@@ -472,12 +485,16 @@
   $('#search-trigger').addEventListener('click',openSearch);
   $('#search-close').addEventListener('click',closeSearch);
   $('#search-backdrop').addEventListener('click',closeSearch);
-  searchInput.addEventListener('input',refreshSearch);
+  searchInput.addEventListener('input',function(){state.searchGo=false;refreshSearch()});
   searchInput.addEventListener('keydown',function(ev){
     if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){ev.preventDefault();if(state.searchItems.length){state.searchIndex=(state.searchIndex+(ev.key==='ArrowDown'?1:-1)+state.searchItems.length)%state.searchItems.length;drawSearch();var targets=$('.search-result.selected');if(targets)targets.scrollIntoView({block:'nearest'})}}
+    if(ev.key==='Enter'&&state.searchGuides==='loading'){ev.preventDefault();state.searchGo=true;return}
     if(ev.key==='Enter'&&state.searchItems.length){ev.preventDefault();location.hash=state.searchItems[state.searchIndex].url;closeSearch()}
   });
-  $('#search-results').addEventListener('click',function(ev){if(ev.target.closest('a'))closeSearch()});
+  $('#search-results').addEventListener('click',function(ev){
+    if(ev.target.closest('[data-action="retry-search-guides"]')){loadSearchGuides();searchInput.focus();return}
+    if(ev.target.closest('a'))closeSearch();
+  });
   $('#menu-toggle').addEventListener('click',function(){
     if(drawer.matches){var opened=document.body.classList.toggle('menu-open');$('#sidebar-scrim').hidden=!opened}
     else{sideHidden=!sideHidden;try{localStorage.setItem('ee.sidebar',sideHidden?'hidden':'shown')}catch(err){}}

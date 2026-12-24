@@ -19,6 +19,7 @@
 - `escape-html.js` 是全站唯一的 HTML 跳脫函式（`EE_ESC`），取代原本散在 9 個檔案裡的各自版本。其中 `advanced-app.js` 的版本漏了單引號，遇到 `'` 會輸出 `undefined`；進階實驗室目前的文字沒有單引號，所以先前沒有顯示錯誤。`null`／`undefined` 現在一律輸出空字串。`workbench/` 是由雜湊鎖定的移入檔案，維持原樣。
 - 逐頁導讀改為每章一個檔案（`guides/`，由 `scripts/build-guides.mjs` 從 `upper-page-guides.js`、`middle-page-guides.js` 產生，不提交）。首頁只下載索引：上冊首次載入的導讀資料由約 132 KB 降到約 5 KB（gzip），中冊由約 67 KB 降到約 3 KB。逐頁導讀與單章速查卡只下載該章；今日複習、學習儀表板、全部章節速查卡與搜尋會補齊全部章節。
 - 索引帶有每頁的卡片骨架，所以到期數、掌握度與「下一步」在導讀下載前就正確；卡片數量與編號不變（上冊 553 張）。下載失敗會顯示說明與「重新載入」按鈕。
+- 搜尋會補齊全部導讀。還在下載時，結果上方標示「結果還不完整」，不會顯示「沒有找到結果」，按 Enter 會等載完才跳轉；下載失敗會說明並提供「重新載入」。
 - 新增 `tests/escape-contracts.mjs`、`tests/guide-chunks.mjs`、`tests/guide-loading-smoke.mjs`。
 
 ## 2026-12-22 發布內容與一致性
