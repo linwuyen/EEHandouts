@@ -12,11 +12,14 @@ for f in bundle.js llvm-resources.tar.gz llvm.core.wasm.gz llvm.core2.wasm.gz ll
 done
 # Pages load the page guides one chapter at a time from guides/, never the whole source files.
 node scripts/build-guides.mjs
+# The digital volume loads its lessons one chapter at a time from chapters/, never the source files.
+node scripts/build-chapters.mjs
 rm -rf -- "$OUT"
 mkdir -p "$OUT"
 cp -- *.html *.js *.css favicon.svg .nojekyll "$OUT/"
 rm -- "$OUT/upper-page-guides.js" "$OUT/middle-page-guides.js"
-cp -R -- vendor digital workbench game guides "$OUT/"
+rm -- "$OUT/digital-control-data.js" "$OUT/digital-measure-data.js" "$OUT/digital-embedded-data.js" "$OUT/digital-protect-data.js"
+cp -R -- vendor digital workbench game guides chapters "$OUT/"
 rm -rf -- "$OUT/digital/tests" "$OUT/workbench/tests" "$OUT/workbench/package.json"
 # Written by the publish workflow just before packaging.
 if [[ -f release-sha.txt ]]; then cp -- release-sha.txt "$OUT/"; fi

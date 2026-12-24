@@ -3,7 +3,7 @@
 學習者請看 [README](../README.md)。本文件是從原 README 移出的開發、部署與模型範圍說明，內容未改寫；新增的學習迴路與測試工具說明在最後兩節。
 
 ## 使用方式
-直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。還沒執行過 `node scripts/build-guides.mjs`（或 `bash scripts/build-site.sh`）時沒有 `guides/`，網站會改在背景載入整份 `*-page-guides.js`，功能相同。
+直接開啟 `index.html`，或在本資料夾啟動任何靜態網站伺服器。還沒執行過 `node scripts/build-guides.mjs`（或 `bash scripts/build-site.sh`）時沒有 `guides/`，網站會改在背景載入整份 `*-page-guides.js`，功能相同。數位分冊同理：沒有 `chapters/`（`node scripts/build-chapters.mjs` 產生）時，會先載入四個 `digital-*-data.js`。
 
 ### GitHub Pages（驗證後發布）
 
@@ -67,7 +67,7 @@ npm test
 - `data.js`：七章課程與講義頁碼資料
 - `app.js`：導航、搜尋、測驗、學習進度和 KaTeX 公式插入
 - `escape-html.js`：全站唯一的 HTML 跳脫函式 `EE_ESC`；組字串輸出 HTML 的腳本都用它，各頁最先載入
-- 字級：CSS 的字級一律寫成 `calc(Npx*var(--fs))`，倍率 `--fs` 定義在 `styles.css` 的 `:root`。SVG 圖表內的文字（座標軸、元件標籤）跟著 viewBox 縮放，不乘倍率；`@media print` 內倍率為 1
+- 字級：CSS 的字級一律寫成 `calc(Npx*var(--fs))`，倍率 `--fs` 定義在 `styles.css` 的 `:root`。`power-firmware-map.html` 自帶樣式，另有一份相同數值的 `--fs`（`tests/digital-contracts.mjs` 會比對兩者一致）。SVG 圖表內的文字（座標軸、元件標籤）跟著 viewBox 縮放，不乘倍率；`@media print` 內倍率為 1
 - `upper-page-guides.js`、`middle-page-guides.js`：逐頁導讀的原始檔，只在這裡編輯。網頁不直接載入它們
 - `scripts/build-guides.mjs`：把逐頁導讀切成 `guides/<冊>-<章>.js` 與 `guides/<冊>-index.js`（產生檔，不提交；`build-site.sh` 會執行）
 - `guide-loader.js`：依路由下載需要的章節（`EE_GUIDES.ensure`）；索引內的卡片骨架讓複習卡在導讀下載前就存在
@@ -140,6 +140,7 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 ## 數位控制與量測分冊（digital.html）
 
 - `digital.html` 使用同一套 `app.js`、`learning-core.js`、`learning-views.js`、`visual-views.js` 與樣式。`digital-data.js` 設定 `volume: 'digital'`、`noPages: true`（沒有講義頁碼，`app.js` 會隱藏頁碼、講義索引與 `#slide` 路由）。
+- 分章載入：四個課程資料檔是原始檔，只在這裡編輯，檔名列在 `digital-data.js` 的 `chapterSources`。`scripts/build-chapters.mjs` 把它們切成 `chapters/digital-index.js`（各章資訊與課節骨架：標題，加上讓複習卡存在所需的最少欄位）與 `chapters/digital-<章>.js`（該章完整課文與公式）；`chapters/` 是產生檔，不提交，`build-site.sh` 會執行並且不發布四個原始檔。`chapter-loader.js`（`EE_CHAPTERS.ensure`）依路由下載：首頁、學習路徑、知識地圖只用索引；章頁、課節、前測、章末評量、單章速查表下載該章；複習、混合測驗、學習儀表板、全部速查表與搜尋下載全部。課節物件是原地補上內容，所以先前建立的清單不會失效。沒有 `chapters/` 時（直接開啟原始碼目錄）改為先依序載入四個原始檔。
 - 課程資料：`digital-control-data.js`（CH01，11 節）、`digital-measure-data.js`（CH02，8 節）、`digital-embedded-data.js`（CH03，18 節）、`digital-protect-data.js`（CH04，7 節）。課節可帶 `sections`（深入推導：段落、方塊圖、公式、表格、練習），由 `app.js` 逐字跳脫後輸出；方塊圖只來自 `digital-diagrams.js` 的程式產生 SVG。
 - 互動：`digital/labs.js`（ES module）註冊 `EE_LABS`（章節實驗）與 `EE_INTERACTIVE`（課節內的操作區）。`digital/control/` 是 PI 閉迴路、Bode／極點與多項式求根模型；`digital/measure/` 是量測數學、圖解與練習題；`digital/embedded/` 與 `digital/protect/` 是韌體實作章、感測保護章的模型（`model.js`）、圖解與練習題。直接以檔案開啟時瀏覽器不載入 ES module，頁面會顯示提示，其餘內容照常閱讀。
 - 測試：`tests/digital-models.mjs` 執行 `digital/tests/*.test.mjs`（解析解、ZOH、條件積分、頻域與極點、校正、RMS 合併、練習題手算答案）；`tests/digital-contracts.mjs` 檢查資料結構、課節與實驗連結、導覽入口，並阻擋雇主或產品相關名稱進入網站；`tests/digital-smoke.mjs` 在 Chromium 逐節開啟、確認公式排版、互動、搜尋、學習迴路與 390 px 手機版。

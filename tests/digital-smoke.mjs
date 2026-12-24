@@ -44,6 +44,8 @@ try {
     await page.waitForFunction(() => location.hash === '#home');
   });
 
+  // Lessons arrive one chapter at a time (chapter-loader.js); the list below needs their full text.
+  await page.evaluate(() => window.EE_CHAPTERS.ensure('all'));
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({
     c: c.id, id: l.id, diagrams: (l.sections || []).filter(s => s.diagram).length, interactive: window.EE_INTERACTIVE.has(l.id)
   }))));

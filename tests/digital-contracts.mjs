@@ -15,9 +15,11 @@ if (process.argv[2] === '--hash') {
 const ctx = {window: {}, console};
 ctx.window.window = ctx.window;
 vm.createContext(ctx);
-for (const f of ['escape-html.js', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js', 'digital-diagrams.js']) {
-  vm.runInContext(read(f), ctx, {filename: f});
-}
+// The chapter source files are named once, in digital-data.js (the published page loads them by chapter).
+for (const f of ['escape-html.js', 'digital-data.js']) vm.runInContext(read(f), ctx, {filename: f});
+const SOURCES = Array.from(ctx.window.EE_DATA.chapterSources);
+assert.deepEqual(SOURCES, ['digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js']);
+for (const f of SOURCES.concat('digital-diagrams.js')) vm.runInContext(read(f), ctx, {filename: f});
 const D = ctx.window.EE_DATA, MATH = ctx.window.EE_MATH, DIAGRAMS = ctx.window.EE_DIAGRAMS;
 
 // ---- volume and chapter shape
@@ -111,7 +113,15 @@ for (const f of ['index.html', 'middle.html', 'advanced.html']) assert.ok(read(f
 for (const f of ['index.html', 'middle.html', 'advanced.html', 'digital.html']) assert.ok(read(f).includes('href="./power-firmware-map.html"'), f + ' links to the 電源韌體全圖 page');
 assert.ok(read('learning-views.js').includes("'digital.html'"), 'learning path lists the volume');
 assert.ok(read('README.md').includes('digital.html'), 'README documents the volume');
-for (const asset of ['digital.html', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js', 'power-firmware-map.html', 'digital/labs.js']) assert.ok(read('scripts/check-published-head.sh').includes(asset), 'post-deploy check covers ' + asset);
+for (const asset of ['digital.html', 'chapter-loader.js', 'chapters/digital-index.js', ...D.chapters.map(c => 'chapters/digital-' + c.id + '.js'), 'power-firmware-map.html', 'digital/labs.js']) assert.ok(read('scripts/check-published-head.sh').includes(asset), 'post-deploy check covers ' + asset);
+
+// ---- the 電源韌體全圖 page carries its own stylesheet; its text must still follow the site's size multiplier
+{
+  const map = read('power-firmware-map.html'), scale = read('styles.css').match(/--fs:\s*([\d.]+)/)[1];
+  assert.equal(map.match(/--fs:\s*([\d.]+)/)[1], scale, 'power-firmware-map.html uses the same --fs as styles.css');
+  assert.deepEqual(map.match(/font-size:\s*[\d.]+px/g), null, 'power-firmware-map.html font sizes are written calc(Npx*var(--fs))');
+  assert.ok(map.match(/font-size:\s*calc\(\d+px\*var\(--fs\)\)/g).length >= 50);
+}
 
 // ---- open questions: write an answer, compare with key points, self-grade (learning-core kind 'open')
 const openItems = [];
@@ -164,7 +174,7 @@ assert.equal(findBlocked('a Pro-Be here', probe), 1, 'matcher normalises case, s
 assert.equal(findBlocked('no match', probe), -1);
 const tracked = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {encoding: 'utf8'}).split('\n').filter(f => f && !f.startsWith('vendor/') && !f.startsWith('node_modules/') && existsSync(f) && statSync(f).isFile());
 const siteWide = byLength(SITE_WIDE), digitalOnly = byLength(SITE_WIDE.concat(DIGITAL_ONLY));
-const digitalFiles = new Set(['digital.html', 'power-firmware-map.html', 'digital-data.js', 'digital-control-data.js', 'digital-measure-data.js', 'digital-embedded-data.js', 'digital-protect-data.js', 'digital-diagrams.js']
+const digitalFiles = new Set(['digital.html', 'power-firmware-map.html', 'digital-data.js', ...SOURCES, 'digital-diagrams.js']
   .concat(readdirSync('digital', {recursive: true}).map(f => 'digital/' + f).filter(f => statSync(f).isFile())));
 for (const f of tracked) {
   if (/\.(png|jpe?g|gif|pdf|woff2?|ttf|ico)$/i.test(f)) continue;
