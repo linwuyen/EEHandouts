@@ -47,8 +47,8 @@ try {
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({
     c: c.id, id: l.id, diagrams: (l.sections || []).filter(s => s.diagram).length, interactive: window.EE_INTERACTIVE.has(l.id)
   }))));
-  await run('all 29 lessons: math, diagrams, deep sections and interactive mounts', async () => {
-    assert.equal(lessons.length, 29);
+  await run('all 33 lessons: math, diagrams, deep sections and interactive mounts', async () => {
+    assert.equal(lessons.length, 33);
     for (const l of lessons) {
       await go(page, `digital.html#lesson/${l.c}/${l.id}`);
       await page.waitForFunction(() => document.querySelectorAll('.equation-list').length > 0 && [...document.querySelectorAll('.equation-list')].every(x => x.classList.contains('math-ready') || x.dataset.mathError || x.dataset.mathStyleMissing), null, {timeout: 20000});
@@ -132,6 +132,33 @@ try {
     await ex.locator('.exercise-feedback .ok').waitFor();
   });
 
+  await run('embedded chapter: high-resolution PWM, fast link, ring and flash labs', async () => {
+    const text = async sel => (await page.locator(sel).first().innerText()).trim();
+    await go(page, 'digital.html#lesson/demb/demb-hrpwm');
+    await page.locator('[data-in="stepPs"]').fill('200');
+    assert.ok((await text('[data-viz="hrpwm"] [data-status]')).includes('縮短 2'));
+    await page.locator('[data-cal="new"]').click();
+    assert.ok((await text('[data-viz="hrpwm"] [data-status]')).includes('平順'));
+    await go(page, 'digital.html#lesson/demb/demb-fast-link');
+    assert.equal(await text('[data-val="time"]'), '1.60 µs');
+    assert.ok((await text('[data-viz="link"] [data-status]')).includes('CRC 錯誤'));
+    await page.locator('[data-train]').click();
+    assert.equal(await text('[data-out="tap"]'), '10 格');
+    assert.ok((await text('[data-viz="link"] [data-status]')).includes('讀得到'));
+    await go(page, 'digital.html#lesson/demb/demb-ring');
+    assert.equal(await text('[data-val="last"]'), '9.2 µs');
+    await page.locator('[data-in="updateUs"]').fill('7');
+    assert.ok((await text('[data-viz="ring"] [data-status]')).includes('2 台'));
+    await page.locator('[data-in="nodes"]').fill('6');
+    assert.ok((await text('[data-viz="ring"] [data-status]')).includes('放不下'));
+    await go(page, 'digital.html#lesson/demb/demb-flash');
+    assert.equal(await text('[data-val="wrong"]'), '5');
+    await page.locator('[data-split="1"]').click();
+    assert.equal(await text('[data-val="wrong"]'), '0');
+    await page.locator('[data-erased="0"]').click();
+    assert.notEqual(await text('[data-val="wrong"]'), '0');
+  });
+
   await run('learning loop: pretest, quiz, review, path, sheet, map and progress', async () => {
     await go(page, 'digital.html#pretest/dctl');
     await go(page, 'digital.html#quiz/dmeas');
@@ -200,4 +227,4 @@ try {
   await browser.close();
 }
 if (failures.length) { console.error('FAILED', failures); process.exit(1); }
-console.log('DIGITAL BROWSER PASS: 29 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');
+console.log('DIGITAL BROWSER PASS: 33 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');

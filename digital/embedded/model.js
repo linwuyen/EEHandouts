@@ -116,3 +116,67 @@ export function shutdown(kind, tMs, { amplitude = 120, rate = 2, delay = 10 } = 
   const ramp = amplitude / rate;
   return { command: Math.max(0, amplitude - rate * tMs), enabled: tMs < ramp + delay };
 }
+
+/** 高解析度 PWM：整格由計數器決定，小數由微調步補上。assumedSteps 是程式以為的每格步數，stepPs 是實際每步長度。 */
+export function hrEdge(targetNs, { tickNs = 8, stepPs = 160, assumedSteps = 50 } = {}) {
+  const ticks = Math.floor(targetNs / tickNs + 1e-9);
+  const fraction = Math.max(0, targetNs / tickNs - ticks);
+  const steps = Math.floor(fraction * assumedSteps + 0.5 + 1e-9);
+  return { ticks, fraction, steps, coarseNs: ticks * tickNs, edgeNs: ticks * tickNs + steps * stepPs / 1000 };
+}
+export const stepsPerTick = (stepPs, tickNs = 8) => Math.round(tickNs * 1000 / stepPs);
+/** 命令越過一整格的瞬間，邊緣移動多少（ns）。負值表示命令變大、脈寬反而變窄。 */
+export function boundaryJump(stepPs, assumedSteps, tickNs = 8) {
+  const before = hrEdge(tickNs * 2 - 1e-4, { tickNs, stepPs, assumedSteps }).edgeNs;
+  return hrEdge(tickNs * 2, { tickNs, stepPs, assumedSteps }).edgeNs - before;
+}
+
+/** 高速序列框架：每個時脈邊緣送一位元。固定欄位共 24 個邊緣，每條資料線都要各送一份；其餘由資料線分攤。 */
+export function linkFrame({ words, lanes, clockMHz = 40 }) {
+  const edges = 24 + (16 + 16 * words) / lanes;
+  const us = edges / (2 * clockMHz);
+  return { edges, us, payloadMbps: 16 * words / us };
+}
+/** 取樣點離資料變換邊緣多遠。skewNs 為資料比時脈晚到的時間；tap 正值延後時脈、負值延後資料。 */
+export function samplePoint(skewNs, tap, { bitNs = 12.5, tapNs = 0.5, guardNs = 2.5 } = {}) {
+  const ns = bitNs / 2 - skewNs + tap * tapNs;
+  return { ns, ok: ns >= guardNs && ns <= bitNs - guardNs };
+}
+export function tapWindow(skewNs, max = 31) {
+  const pass = [];
+  for (let t = -max; t <= max; t++) if (samplePoint(skewNs, t).ok) pass.push(t);
+  return pass.length ? { first: pass[0], last: pass.at(-1), center: Math.round((pass[0] + pass.at(-1)) / 2) } : null;
+}
+
+/** 串成一圈的 1 台主機＋nodes 台從機。arrivals 依序為各從機，最後一個是回到主機。 */
+export const RING_MAX_WORDS = 16;
+export function ringSchedule({ nodes, updateUs, startUs = 2, processUs = 0.4 }) {
+  const words = 5 + 2 * nodes;
+  const frameUs = linkFrame({ words, lanes: 2 }).us;
+  const arrivals = Array.from({ length: nodes + 1 }, (_, k) => startUs + (k + 1) * frameUs + k * processUs);
+  return { words, frameUs, arrivals, fits: words <= RING_MAX_WORDS, late: arrivals.map((t) => t > updateUs + 1e-9) };
+}
+
+/** 外部快閃記憶體：寫入只能把 1 變成 0；一次寫入超過頁尾會繞回同一頁開頭。 */
+export function pageChunks(address, length, page) {
+  const chunks = [];
+  for (let a = address, left = length; left > 0;) {
+    const n = Math.min(left, page - a % page);
+    chunks.push({ address: a, length: n });
+    a += n; left -= n;
+  }
+  return chunks;
+}
+export function flashWrite(memory, address, data, { page, split }) {
+  const next = [...memory];
+  const parts = split ? pageChunks(address, data.length, page) : [{ address, length: data.length }];
+  let used = 0;
+  for (const part of parts) {
+    const base = part.address - part.address % page;
+    const buffer = new Map();
+    for (let i = 0; i < part.length; i++) buffer.set(base + (part.address - base + i) % page, data[used + i]);
+    for (const [cell, value] of buffer) next[cell] &= value;
+    used += part.length;
+  }
+  return { memory: next, programs: parts.length };
+}

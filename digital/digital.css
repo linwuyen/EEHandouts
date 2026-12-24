@@ -164,4 +164,4 @@
 @media(max-width:680px){.dg-measure .ms-detail-grid{grid-template-columns:1fr}}
 
 /* 韌體實作章：手機上 SVG 會縮小，把圖內文字放大補回來 */
-@media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"]) svg text{font-size:20px}.dg-measure .viz[data-viz="memory"] svg text{font-size:18px}}
+@media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"],[data-viz="hrpwm"],[data-viz="link"],[data-viz="ring"]) svg text{font-size:20px}.dg-measure .viz:is([data-viz="memory"],[data-viz="flash"]) svg text{font-size:18px}}
