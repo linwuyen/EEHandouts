@@ -423,7 +423,7 @@
               '理想的諧振項太尖，頻率偏一點點增益就掉光，數位實作時也容易有數值問題。實用的版本加上一點寬度 ωc：峰值變成有限的 Kr，但在 ω0 兩側 ±ωc 以內都還有七成以上。'
             ],
             tex: [
-              { label: '理想 PR', tex: String.raw`G(s)=K_p+\frac{K_r\,s}{s^{2}+\omega_0^{2}}`, plain: 'G(s) = Kp + Kr × s / (s² + ω0²)' },
+              { label: '理想 PR（係數記作 Kr0，和下面的峰值 Kr 不是同一個量）', tex: String.raw`G(s)=K_p+\frac{K_{r0}\,s}{s^{2}+\omega_0^{2}}`, plain: 'G(s) = Kp + Kr0 × s / (s² + ω0²)' },
               { label: '加上寬度的 PR', tex: String.raw`G(s)=K_p+\frac{2K_r\,\omega_c\,s}{s^{2}+2\omega_c s+\omega_0^{2}}`, plain: 'G(s) = Kp + 2 × Kr × ωc × s / (s² + 2 × ωc × s + ω0²)' },
               { label: '在諧振頻率的增益', tex: String.raw`|G(j\omega_0)|=K_p+K_r`, plain: '|G(jω0)| = Kp + Kr' }
             ],
@@ -696,7 +696,7 @@
             paras: ['先看只用一個訊號的做法：把電網電壓乘上估測角度的餘弦。再看有正交訊號時，座標轉換之後的結果。'],
             tex: [
               { label: '乘法型：多出一個二倍頻', tex: String.raw`\sin\theta_g\cos\hat\theta=\tfrac12\sin(\theta_g-\hat\theta)+\tfrac12\sin(\theta_g+\hat\theta)`, plain: 'sin(θg) × cos(θ估) = ½ sin(θg − θ估) + ½ sin(θg + θ估)' },
-              { label: '一組正交訊號', tex: String.raw`v_\alpha=V\cos\theta_g,\qquad v_\beta=V\sin\theta_g`, plain: 'vα = V cos(θg)，vβ = V sin(θg)' },
+              { label: '一組正交訊號（α 軸對齊電壓峰值，角度起點和上一式差 90 度）', tex: String.raw`v_\alpha=V\cos\theta_g,\qquad v_\beta=V\sin\theta_g`, plain: 'vα = V cos(θg)，vβ = V sin(θg)' },
               { label: '座標轉換後的 q 軸', tex: String.raw`v_q=-v_\alpha\sin\hat\theta+v_\beta\cos\hat\theta=V\sin(\theta_g-\hat\theta)`, plain: 'vq = −vα sin(θ估) + vβ cos(θ估) = V sin(θg − θ估)' }
             ],
             table: {
