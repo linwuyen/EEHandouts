@@ -30,6 +30,13 @@ async function inspect(file,expectedCount,width) {
       const host=page.locator('#lesson-interactive');
       assert.ok((await host.locator('.interactive-head').innerText()).length>8,x.id+' investigation title');
       assert.ok((await host.locator('.interactive-metric').count())>=1,x.id+' computed result');
+      if(await host.getAttribute('data-open-explore')==='true'){
+        // Scenario-first lesson: the lab opens unlocked, then offers the classic flow checked below.
+        assert.equal(await host.getAttribute('data-learning-state'),'OPEN',x.id+' open lab state');
+        assert.ok((await host.locator('.interactive-svg').count())>=1,x.id+' open lab shows its chart at once');
+        assert.equal(await host.locator('.interactive-prediction').isHidden(),true,x.id+' open lab hides the prediction step');
+        await host.locator('[data-classic]').click();
+      }
       assert.equal(await host.getAttribute('data-learning-state'),'READY',x.id+' initial learning state');
       assert.equal(await host.locator('.interactive-svg').count(),0,x.id+' must not leak sweep or waveform before prediction');
       assert.ok((await host.locator('.interactive-chart-placeholder').innerText()).length>12,x.id+' chart placeholder');
@@ -147,8 +154,10 @@ try{
     ['middle.html','mid-bridge','mid-bipolar']
   ]){
     await page.goto(BASE+'/'+file+'#lesson/'+chapter+'/'+lesson);
-    await page.locator('#lesson-interactive [data-explore]').waitFor({timeout:10000});
-    await page.locator('#lesson-interactive [data-explore]').click();
+    await page.locator('#lesson-interactive [data-knob]').first().waitFor({timeout:10000});
+    // Scenario-first lessons open their lab unlocked; the others need "explore" to reveal the chart.
+    if(await page.locator('#lesson-interactive').getAttribute('data-open-explore')!=='true')
+      await page.locator('#lesson-interactive [data-explore]').click();
     await page.locator('#lesson-interactive .interactive-svg').waitFor({timeout:10000});
     const size=await page.evaluate(()=>({client:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));
     if(size.scroll>size.client+2){
@@ -178,6 +187,12 @@ try{
     }
   }
 
+  // Scenario-first lessons mount their lab open; the checks below are about the classic
+  // predict-then-verify flow, which such a lab offers through its "再考自己一題" button.
+  async function classicFlow(host){
+    await host.locator('[data-knob]').first().waitFor({timeout:10000});
+    if(await host.getAttribute('data-open-explore')==='true')await host.locator('[data-classic]').click();
+  }
   await page.goto(BASE+'/index.html#home');
   await page.locator('.subject-card').first().waitFor({timeout:10000});
   // Resolve lesson hash from the actual curriculum, never assume chapter IDs.
@@ -188,6 +203,13 @@ try{
   await page.evaluate(target=>{location.hash=target},pqsRoute);
   const pqsHost=page.locator('#lesson-interactive');
   await pqsHost.locator('[data-knob="angle"]').waitFor({timeout:10000});
+  // pqs is a scenario-first lesson: switch its lab to the classic predict-then-verify flow first.
+  assert.equal(await pqsHost.getAttribute('data-open-explore'),'true');
+  assert.equal(await pqsHost.getAttribute('data-learning-state'),'OPEN');
+  await classicFlow(pqsHost);
+  assert.equal(await pqsHost.getAttribute('data-learning-state'),'READY');
+  assert.equal(await pqsHost.getAttribute('data-open-explore'),null);
+  assert.equal(await pqsHost.locator('[data-classic]').count(),0);
   await pqsHost.locator('[data-predict="up"]').click();
   await pqsHost.locator('[data-knob="thd"]').evaluate(el=>{
     el.value=String(Number(el.value)+Number(el.step));
@@ -230,6 +252,7 @@ try{
   await page.evaluate(target=>{location.hash=target},powerRoute);
   const powerHost=page.locator('#lesson-interactive');
   await powerHost.locator('[data-knob="i"]').waitFor({timeout:10000});
+  await classicFlow(powerHost);
   await powerHost.locator('[data-knob="i"]').evaluate(el=>{
     el.value='-2';el.dispatchEvent(new Event('input',{bubbles:true}));
   });
@@ -273,6 +296,7 @@ try{
     },id);
     await page.evaluate(route=>{location.hash=route},hash);
     const host=page.locator('#lesson-interactive');
+    await classicFlow(host);
     await host.locator('[data-explore]').waitFor({timeout:10000});
     return host;
   }
