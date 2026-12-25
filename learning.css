@@ -155,3 +155,15 @@ a.adder-row:hover{border-color:var(--accent)}
 .hook-next strong{line-height:1.6}
 .hook-next:hover,.hook-next:focus-visible{border-color:var(--accent)}
 [data-open-explore] .interactive-prediction,[data-open-explore] .interactive-head>p{display:none}
+/* Phones: keep the scenario question and its three choices on the first screen. */
+@media(max-width:640px){
+  .lesson-hooked .back-link{margin-bottom:10px}
+  .lesson-hooked .lesson-header{margin-bottom:12px}
+  .lesson-hooked .lesson-header h1{margin-bottom:8px}
+  .lesson-hooked .lesson-lead{margin:0 0 10px;line-height:1.65}
+  .hook-block{padding-top:16px;padding-bottom:16px}
+  .hook-kicker{margin-bottom:2px}
+  .hook-scene{margin-bottom:8px;line-height:1.7}
+  .hook-ask{margin-bottom:10px;font-size:calc(18px*var(--fs))}
+  .hook-note{margin-top:8px}
+}

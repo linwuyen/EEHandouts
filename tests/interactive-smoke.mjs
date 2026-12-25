@@ -109,7 +109,9 @@ try{
   await neutralPage.locator('.slide-title-link[href="#slide/83"]').click();
   await neutralPage.locator('[data-guide-page="83"] .guide-link[href$="/neutral"]').click();
   const neutralHost=neutralPage.locator('#lesson-interactive');
-  await neutralHost.locator('[data-explore]').click();
+  // Scenario-first lesson: its lab is already open, so there is no "explore" step to take.
+  await neutralHost.locator('[data-knob]').first().waitFor({timeout:10000});
+  assert.equal(await neutralHost.getAttribute('data-open-explore'),'true');
   for(const [key,value] of [['i1',5],['h3',15]]){
     await neutralHost.locator('[data-knob="'+key+'"]').evaluate((el,n)=>{
       el.value=String(n);el.dispatchEvent(new Event('input',{bubbles:true}));
