@@ -32,7 +32,21 @@
       ['demb-packet', 'demb-fast-link'], ['demb-multicore', 'demb-ring'], ['demb-packet', 'demb-flash'], ['dctl-timing', 'demb-hrpwm'],
       ['dmeas-calibration', 'dprot-sense'], ['dctl-feedback', 'dprot-remote'], ['demb-bringup', 'dprot-logic'],
       ['dprot-sense', 'dprot-window'], ['dctl-protection', 'dprot-believe'], ['dprot-window', 'dprot-believe'],
-      ['demb-wave-core', 'dprot-ramp'], ['demb-done', 'dprot-ramp'], ['demb-done', 'dprot-fan']
+      ['demb-wave-core', 'dprot-ramp'], ['demb-done', 'dprot-ramp'], ['demb-done', 'dprot-fan'],
+      ['dctl-pi', 'dloop-cvccp'], ['dctl-protection', 'dloop-limit-first'], ['dprot-window', 'dloop-trip-chain'], ['dctl-timing', 'dloop-center-sample'],
+      ['demb-hrpwm', 'dloop-deadtime'], ['dmeas-calibration', 'dloop-fixed-gain'], ['dloop-cvccp', 'dsync-droop'], ['dctl-dds', 'dsync-phase'],
+      ['demb-ring', 'dsync-multi'], ['demb-fast-link', 'dsync-two-board'], ['dctl-lab-delay', 'dsync-two-board'], ['demb-wave-core', 'dsync-arb'],
+      ['dctl-iir', 'dsync-ext-analog'], ['demb-bringup', 'dseq-powerup'], ['demb-done', 'dseq-range'], ['demb-multicore', 'dseq-heartbeat'],
+      ['dprot-believe', 'dseq-fault-pipeline'], ['dctl-protection', 'dseq-fmea'], ['dctl-architecture', 'dfw-param-pass'], ['dctl-timing', 'dfw-isr-budget'],
+      ['demb-slice', 'dfw-isr-alive'], ['demb-flash', 'dfw-memory'], ['dctl-verification', 'dfw-toolchain'], ['demb-bench', 'dfw-bypass'],
+      ['demb-packet', 'dfw-regmap'], ['dseq-heartbeat', 'dfw-crash']
+    ],
+    lower: [
+      ['pfc-voltage-loop', 'inv1-dclink'], ['pfc-current-loop', 'inv1-grid'], ['inv1-spwm', 'inv3-spwm'], ['inv1-index', 'inv3-svpwm'],
+      ['inv1-grid', 'inv3-dq-control'], ['inv1-pll', 'inv3-grid'], ['inv1-filter', 'mlv-why'], ['inv3-spwm', 'mlv-npc'],
+      ['inv3-zero-seq', 'mlv-balance'], ['pfc-boost', 'pv-mppt'], ['inv1-dclink', 'pv-arch'], ['inv1-grid', 'pv-transformerless'],
+      ['inv3-grid', 'pv-grid-code'], ['inv3-svpwm', 'pv-zsource'], ['pfc-bridgeless', 'res-soft'], ['pfc-modes', 'res-qrc'],
+      ['pfc-design', 'res-llc-design']
     ]
   };
   // Upper-volume lessons a middle-volume lesson builds on: [middle lesson, upper chapter, upper lesson].
@@ -61,7 +75,7 @@
     function edges() {
       var list = [];
       D.chapters.forEach(function (c) { for (var i = 1; i < c.lessons.length; i++) list.push([c.lessons[i - 1].id, c.lessons[i].id, 'seq']); });
-      (PREREQ[isMiddle ? 'middle' : D.volume === 'digital' ? 'digital' : 'upper']).forEach(function (p) { list.push([p[0], p[1], 'cross']); });
+      (PREREQ[isMiddle ? 'middle' : D.volume || 'upper'] || []).forEach(function (p) { list.push([p[0], p[1], 'cross']); });
       return list;
     }
     function related(id, list) {

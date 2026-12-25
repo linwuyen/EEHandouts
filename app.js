@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  function start(){
   var D=window.EE_DATA;
   var noPages=!!(D&&D.noPages);
   var pageCount=noPages?0:Number(D&&D.pageCount)||107;
@@ -46,6 +47,8 @@
   var LV=null,VV=null;
   // Page guides arrive one chapter at a time (guide-loader.js); absent on volumes without handout pages.
   var GL=window.EE_GUIDES||null;
+  // Lessons arrive one chapter at a time on volumes that list chapterSources (chapter-loader.js).
+  var CL=window.EE_CHAPTERS&&window.EE_CHAPTERS.chunked?window.EE_CHAPTERS:null;
   function newSalt(){return Math.floor(Math.random()*4294967296)}
   var pageSalt=newSalt();
   // Choices are shown shuffled; data-index stays the original index, so grading is unaffected.
@@ -210,7 +213,7 @@
     link.textContent=legacy?'切換至 R2（169 頁）':'切換至 52 頁版';
   }
   // Volumes of the site, shown on every home page except the current one.
-  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈、通訊與上電','digital'],['power-firmware-map.html','Ⅴ','電源韌體全圖','開機、穩態、限流、保護：每一刻誰在做什麼','map']];
+  var VOLUMES=[['index.html','Ⅰ','上冊 · 基礎 107 頁','交流、磁性、半導體、整流、OP 與 ADC','upper'],['middle.html','Ⅱ','中冊 · DC-DC R2','Buck、Boost、Flyback、Forward、橋式與磁芯','middle'],['advanced.html','Ⅲ','進階電力電子實驗室','PFC、LLC、PSFB、Bode 補償與 ePWM／ADC 時序','advanced'],['digital.html','Ⅳ','數位控制與量測','取樣時間、離散 PI、Bode、量測鏈、通訊與上電','digital'],['power-firmware-map.html','Ⅴ','電源韌體全圖','開機、穩態、限流、保護：每一刻誰在做什麼','map'],['lower.html','Ⅵ','下冊 · PFC、變流器與諧振','功因修正、SVPWM 與 dq 控制、多階、太陽能、相移全橋與 LLC','lower']];
   function volumeLinks(){
     var cur=D.volume||'upper';
     return '<div class="section-title"><h2>其他分冊</h2></div><div class="volume-panels">'+VOLUMES.filter(function(v){return v[4]!==cur}).map(function(v){
@@ -390,12 +393,18 @@
     if(LV&&r.type==='sheet'&&c)return {chapter:c.id};
     return isSource?{page:pg}:null;
   }
-  function waitForGuides(need,keepScroll){
+  // Which chapters a route reads in full. Home, the path and the map need only titles.
+  function chapterNeed(r,c,sheetAll){
+    if(!CL)return null;
+    if(sheetAll||LV&&['review','mixed'].includes(r.type)||VV&&r.type==='progress')return 'all';
+    return c&&['chapter','lesson','quiz','pretest','sheet'].includes(r.type)?{chapter:c.id}:null;
+  }
+  function waitFor(loader,need,keepScroll,what){
     var hash=location.hash;
-    main.innerHTML='<section class="loading-card" role="status"><span class="loading-ornament">∿</span><p>載入導讀中…</p></section>';
+    main.innerHTML='<section class="loading-card" role="status"><span class="loading-ornament">∿</span><p>載入'+what+'中…</p></section>';
     updateLearnChrome();closeMenu();
-    GL.ensure(need).then(function(){if(location.hash===hash)render(keepScroll)},function(){
-      if(location.hash===hash)main.innerHTML='<section class="loading-card" role="alert"><p><strong>導讀沒有載入成功。</strong>請確認網路連線後再試一次。</p><button class="btn btn-primary" type="button" data-action="retry-guides">重新載入</button></section>';
+    loader.ensure(need).then(function(){if(location.hash===hash)render(keepScroll)},function(){
+      if(location.hash===hash)main.innerHTML='<section class="loading-card" role="alert"><p><strong>'+what+'沒有載入成功。</strong>請確認網路連線後再試一次。</p><button class="btn btn-primary" type="button" data-action="retry-guides">重新載入</button></section>';
     });
   }
   function render(keepScroll){
@@ -410,7 +419,9 @@
     }
     updateSidebar(r);updateBreadcrumb(r,c,l);updateEditionLink(r);
     var need=guideNeed(r,c,pg,isSource,sheetAll);
-    if(need&&!GL.ready(need)){waitForGuides(need,keepScroll);return}
+    if(need&&!GL.ready(need)){waitFor(GL,need,keepScroll,'導讀');return}
+    var chapterNeeded=chapterNeed(r,c,sheetAll);
+    if(chapterNeeded&&!CL.ready(chapterNeeded)){waitFor(CL,chapterNeeded,keepScroll,'課程內容');return}
     if(r.type==='home')main.innerHTML=home();
     else if(r.type==='chapter'){main.innerHTML=chapter(c);window.EE_LABS.mount(c.lab,$('#lab-holder'))}
     else if(r.type==='lesson'){main.innerHTML=lesson(c,l);if(window.EE_INTERACTIVE&&$('#lesson-interactive'))window.EE_INTERACTIVE.mount(c,l,$('#lesson-interactive'))}
@@ -452,8 +463,9 @@
   }
   function drawSearch(){
     var items=state.searchItems,note='';
-    if(state.searchGuides==='loading')note='<div class="result-group search-note" role="status">正在載入其餘章節的逐頁導讀，結果還不完整…</div>';
-    else if(state.searchGuides==='failed')note='<div class="search-empty search-note" role="alert">部分逐頁導讀沒有載入成功，結果可能不完整。請確認網路後再試一次。<br><button type="button" class="btn" data-action="retry-search-guides">重新載入</button></div>';
+    var rest=CL?'課程內容':'逐頁導讀';
+    if(state.searchGuides==='loading')note='<div class="result-group search-note" role="status">正在載入其餘章節的'+rest+'，結果還不完整…</div>';
+    else if(state.searchGuides==='failed')note='<div class="search-empty search-note" role="alert">部分'+rest+'沒有載入成功，結果可能不完整。請確認網路後再試一次。<br><button type="button" class="btn" data-action="retry-search-guides">重新載入</button></div>';
     $('#search-results').innerHTML=note+(items.length?'<div class="result-group">'+(searchInput.value?'搜尋結果':'選擇主題')+' · '+items.length+' 筆</div>'+items.map(function(x,i){return '<a href="'+e(x.url)+'" class="search-result '+(i===state.searchIndex?'selected':'')+'"><span>'+(x.type==='chapter'?'◈':x.type==='lesson'?'↗':'#')+'</span><div><strong>'+e(x.title)+'</strong><small>'+e(x.subtitle)+'</small></div></a>'}).join(''):note?'':'<div class="search-empty">沒有找到結果。試試「電感」「THD」「PWM」「25」「ADC」。</div>');
   }
   function refreshSearch(){state.searchItems=searchItems(searchInput.value);state.searchIndex=0;drawSearch()}
@@ -461,12 +473,12 @@
     state.lastFocus=document.activeElement;searchOverlay.hidden=false;searchInput.value='';refreshSearch();searchInput.focus();
     loadSearchGuides();
   }
-  // Search covers every page guide. Until the rest arrive the list is partial: say so, and hold Enter
+  // Search covers every page guide and every lesson. Until the rest arrive the list is partial: say so, and hold Enter
   // (state.searchGo) so it acts on the complete list. A failed download is shown with a way to retry.
   function loadSearchGuides(){
-    if(!GL||GL.ready('all')){state.searchGuides='';return}
+    if((!GL||GL.ready('all'))&&(!CL||CL.ready('all'))){state.searchGuides='';return}
     state.searchGuides='loading';state.searchGo=false;drawSearch();
-    GL.ensure('all').then(function(){
+    Promise.all([GL?GL.ensure('all'):null,CL?CL.ensure('all'):null]).then(function(){
       state.searchGuides='';
       if(searchOverlay.hidden)return;
       var go=state.searchGo;state.searchGo=false;refreshSearch();
@@ -557,5 +569,13 @@
     // Without the index the cards themselves were missing until now, so summaries drawn earlier are stale.
     if(!GL.chunked&&['home','path','map'].includes(route().type))render(true);else refreshChrome();
   });
+  // A chapter of lessons arrived: its review cards get their text.
+  if(CL)CL.onLoad(function(){if(LV)LV.hydrate();refreshChrome()});
   render();
+}
+  // A volume whose lessons load by chapter (chapter-loader.js) starts from its index. Without the
+  // index, the chapter source files are loaded first.
+  var boot=window.EE_CHAPTERS;
+  if(boot&&!boot.ready('boot'))boot.ensure('boot').then(start,function(){document.getElementById('main-content').textContent='課程資料未能載入。請重新整理頁面。'});
+  else start();
 })();
