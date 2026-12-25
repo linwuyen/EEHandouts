@@ -177,7 +177,7 @@ try{
       // Every scenario-first lesson has a lab to verify with, and the chapter list shows its question.
       await go(pp,'index.html#chapter/ac');
       const hooked=await pp.evaluate(()=>window.EE_DATA.chapters.flatMap(c=>c.lessons.filter(l=>l.hook).map(l=>({c:c.id,id:l.id,teaser:l.hook.teaser,lab:!!window.EE_INTERACTIVE.catalog[l.id]}))));
-      assert.equal(hooked.length,6);assert.ok(hooked.every(h=>h.lab),'each scenario-first lesson has a lab');
+      assert.equal(hooked.length,38);assert.ok(hooked.every(h=>h.lab),'each scenario-first lesson has a lab');
       assert.match(await pp.locator('.lesson-row').first().textContent(),new RegExp(hooked[0].teaser.slice(0,8)));
       await go(pp,'index.html#lesson/ac/rms');
       const pos=await pp.evaluate(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top+scrollY;
@@ -218,10 +218,23 @@ try{
       await next.click();
       await pp.waitForFunction(t=>location.hash==='#lesson/ac/pqs'&&document.querySelector('.lesson-lead').textContent===t,hooked[2].teaser);
       assert.equal(await pp.locator('.hook-after').count(),0,'a new lesson starts unanswered');
-      // The last lesson of the chapter has no teaser; a lesson outside the pilot keeps the old layout.
-      await go(pp,'index.html#lesson/ac/thd');assert.equal(await pp.locator('.hook-next').count(),0);
-      await go(pp,'index.html#lesson/magnetics/reluctance');
-      assert.equal(await pp.locator('#lesson-hook').count(),0);
+      // The teaser chain crosses chapters and stops at the last lesson of the volume.
+      const open=async h=>{await go(pp,'index.html#lesson/'+h.c+'/'+h.id);
+        await pp.waitForFunction(t=>document.querySelector('.lesson-lead')?.textContent===t,h.teaser)};
+      await open(hooked[5]);assert.equal(hooked[5].id,'thd');
+      assert.ok((await pp.locator('.hook-next').textContent()).includes(hooked[6].teaser));
+      await open(hooked[37]);assert.equal(hooked[37].id,'adc');
+      assert.equal(await pp.locator('.hook-next').count(),0);
+      // Every scenario-first lesson of the volume: the three choices fit on the first phone screen.
+      for(const h of hooked){
+        await open(h);
+        const fit=await pp.evaluate(()=>({bottom:[...document.querySelectorAll('#lesson-hook .quiz-choice')].pop().getBoundingClientRect().bottom+scrollY,vh:innerHeight,state:document.querySelector('#lesson-interactive').dataset.learningState}));
+        assert.ok(fit.bottom<fit.vh,h.id+' choices end at '+Math.round(fit.bottom)+' px, past the first screen');
+        assert.equal(fit.state,'OPEN',h.id+' lab opens unlocked');
+        await noOverflow(pp,h.id);
+      }
+      // A volume without scenario questions keeps the old layout.
+      await go(pp,'middle.html#lesson/mid-basics/mid-topologies');
       assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'READY');
       assert.equal(await pp.locator('#lesson-interactive .interactive-prediction').isVisible(),true);
       assert.ok(await pp.evaluate(()=>[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象')));

@@ -48,7 +48,9 @@ for(const [engineName,engine] of [['firefox',firefox],['webkit',webkit]]){
 
     await page.goto(BASE+'/'+volume+route);
     const host=page.locator('#lesson-interactive');
-    await host.locator('.interactive-prediction').waitFor({timeout:20000});
+    await host.locator('[data-knob]').first().waitFor({timeout:20000});
+    // Scenario-first lessons open their lab unlocked; switch to the classic flow this check is about.
+    if(await host.getAttribute('data-open-explore')==='true')await host.locator('[data-classic]').click();
     assert.equal(await host.getAttribute('data-learning-state'),'READY');
     await host.locator('[data-explore]').click();
     assert.equal(await host.getAttribute('data-learning-state'),'EXPLORING');
