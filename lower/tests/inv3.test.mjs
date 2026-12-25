@@ -275,3 +275,16 @@ test('labs show the numbers the lesson text quotes', () => {
   assert.equal(read('inv3-zero-seq', { m: 1, phi: 0, method: 'dpwm60' })['相對開關損耗'], '50%');
   assert.equal(read('inv3-dq-control', { fc: 500, l: 2, step: 20, dec: 'on' })['Kp = L × ωc'], '6.28 V/A');
 });
+
+test('lab status text stays true at the edges', () => {
+  const status = (id, v) => LABS[id].compute(v).status;
+  // 剛過線性上限：四捨五入後和公式值相同時，不說「只有 X V，比 X V 少」
+  const just = status('inv3-spwm', { vdc: 700, m: 1.01, mode: 'spwm' });
+  assert.equal(just[0], 'bad'); assert.ok(just[1].includes('差不到 1 V') && !just[1].includes('只有'));
+  assert.ok(status('inv3-spwm', { vdc: 700, m: 1.3, mode: 'spwm' })[1].includes('只有 687 V，比公式算的 788 V 少'));
+  // 電壓驟降：id = 0 時沒有有功可談；id 為負時用功率的大小描述
+  assert.ok(!status('inv3-grid', { id: 0, iq: 10, grid: 50 })[1].includes('掉到'));
+  const rect = status('inv3-grid', { id: -20, iq: 0, grid: 50 });
+  assert.equal(rect[0], 'bad'); assert.ok(rect[1].includes('吸收的有功從 9.33 kW 掉到 4.67 kW'));
+  assert.ok(status('inv3-grid', { id: 21, iq: 0, grid: 50 })[1].includes('有功從 9.80 kW 掉到 4.90 kW。想送回原來的功率，id 要放大到 42.0 A'));
+});

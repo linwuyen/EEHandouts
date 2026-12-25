@@ -34,9 +34,11 @@ export function closeInrush({ v1, v2, thetaDeg, zLoop }) {
   return { dv, amps: dv / zLoop };
 }
 
-/** 兩台電壓大小相同時，衝擊電流不超過 limitA 所允許的相位差（±度）。 */
-export function phaseWindowDeg({ v, zLoop, limitA }) {
-  return 2 * deg(Math.asin(clamp(limitA * zLoop / (2 * v), 0, 1)));
+/** 衝擊電流不超過 limitA 所允許的相位差（±度）。v2 省略時兩台電壓大小相同；
+ *  由 v² + v2² − 2·v·v2·cos θ = (limitA·zLoop)² 解出。光是大小差就超過上限時回傳 0。 */
+export function phaseWindowDeg({ v, v2 = v, zLoop, limitA }) {
+  const dvMax = limitA * zLoop, dMag = v2 - v;
+  return 2 * deg(Math.asin(Math.sqrt(clamp((dvMax * dvMax - dMag * dMag) / (4 * v * v2), 0, 1))));
 }
 
 /** 頻率差 dfHz 之下，相位差停留在 ±thetaDeg 窗內的時間（秒）。 */

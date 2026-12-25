@@ -140,8 +140,14 @@ test('lab status follows the inputs', () => {
   assert.equal(run('dfw-param-pass', { method: 'buffer' }).status[0], 'ok');
   assert.equal(run('dfw-param-pass', { method: 'mask' }).status[0], 'ok');           // 0.75 µs，週期的 1.5%
   assert.equal(run('dfw-param-pass', { method: 'mask', gapUs: 4 }).status[0], 'bad'); // 12 µs，24%
+  assert.match(run('dfw-param-pass', { count: 6, gapUs: 10 }).status[1], /不比中斷週期短/);   // 時間窗 5 × 10 = 50 µs，剛好等於週期
   assert.equal(run('dfw-isr-alive', {}).status[0], 'ok');
   assert.equal(run('dfw-isr-alive', { scene: 'spike' }).status[0], 'bad');        // 23 + 40 = 63 µs > 50 µs
+  assert.match(run('dfw-isr-alive', { scene: 'spike' }).status[1], /進入次數看起來正常/);   // 落後 13 µs，下一拍就追回來，次數不變
+  // 49 µs 每拍、尖峰 89 µs：落後 39 µs，每拍只追回 1 µs；第二次尖峰前還落後 20 µs，再加 39 µs 就超過一個週期，丟掉一次觸發。
+  const behind = m.isrWindow({ execUs: 49, windowMs: 2, scene: 'spike' });
+  assert.deepEqual([behind.entered, behind.lost], [38, 1]);
+  assert.match(run('dfw-isr-alive', { scene: 'spike', execUs: 49 }).status[1], /1 次觸發被丟掉，進入次數少了 2 次/);
   assert.equal(run('dfw-isr-alive', { scene: 'stopped' }).status[0], 'bad');
   assert.equal(run('dfw-isr-alive', { execUs: 80 }).status[0], 'bad');
   assert.equal(run('dfw-isr-budget', {}).status[0], 'ok');

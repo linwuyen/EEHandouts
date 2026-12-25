@@ -82,7 +82,7 @@ try{
     assert.equal((await page.locator('.review-card .quiz-prompt').textContent()).trim(),want,'the oldest due card shows its real question');
     assert.ok(await page.locator('.review-card .choice, .review-card [data-choice], .review-card button').count()>=3,'and its real choices');
     await hop(page,'#progress','#main-content h1');
-    assert.match(await page.locator('#main-content').textContent(),/全部 167 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 183 張卡/);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>localStorage.removeItem('ee.digital.done.learn'));
     await page.close();
@@ -185,7 +185,7 @@ try{
     assert.equal(await page.evaluate(()=>window.EE_CHAPTERS.chunked),false);
     assert.equal(await page.locator('#chapter-nav a').count(),8);
     await hop(page,'#progress','#main-content h1');
-    assert.match(await page.locator('#main-content').textContent(),/全部 167 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 183 張卡/);
     assert.deepEqual(errors,[]);
     await page.close();
   });

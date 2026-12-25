@@ -40,7 +40,11 @@ export const LABS = {
       const power = v.view !== 'iv', pick = (c) => [c.v, power ? c.p : c.i];
       const best = s.best, ff = best.p / (s.voc * s.isc);
       const dVoc = s.voc - MODULE.voc;
-      const vocText = Math.abs(dVoc) < 0.05 ? '開路電壓幾乎相同' : `開路電壓${dVoc > 0 ? '高' : '低'}了 ${f(Math.abs(dVoc), 1)} V`;
+      // 開路電壓的變化拆成兩份：溫度係數那一份，其餘是照度（含被遮那一段）的對數項
+      const dT = MODULE.voc * MODULE.betaV * (v.t - 25), dG = dVoc - dT;
+      const signed = (n) => { const r = Math.round(n * 10) / 10; return r === 0 ? '0' : (r < 0 ? '−' : '+') + f(Math.abs(r), 1); };
+      const vocText = (Math.abs(dVoc) < 0.05 ? '開路電壓幾乎相同' : `開路電壓${dVoc > 0 ? '高' : '低'}了 ${f(Math.abs(dVoc), 1)} V`)
+        + (Math.abs(dT) < 0.05 && Math.abs(dG) < 0.05 ? '' : `（溫度 ${signed(dT)} V、照度 ${signed(dG)} V）`);
       const lo = s.peaks[0], hi = s.peaks[s.peaks.length - 1];
       return {
         readouts: [
@@ -49,7 +53,7 @@ export const LABS = {
         ],
         status: s.peaks.length > 1
           ? ['bad', `被遮的那一段電流不夠，旁路二極體導通，曲線出現兩個峰：${f(lo.v, 1)} V 處 ${f(lo.p, 0)} W，${f(hi.v, 1)} V 處 ${f(hi.p, 0)} W。只會爬坡的追蹤法可能停在較低的那一個。`]
-          : ['ok', `和標準條件相比：短路電流是 ${f(s.isc / MODULE.isc, 2)} 倍（跟著照度），${vocText}（主要跟著溫度）。最大功率是標示值的 ${f(best.p / STC_POWER * 100, 0)}%。${v.shade < 100 ? '被遮的那一段只暗一點，還沒有分出第二個峰。' : ''}`],
+          : ['ok', `和標準條件相比：短路電流是 ${f(s.isc / MODULE.isc, 2)} 倍（跟著照度），${vocText}。最大功率是標示值的 ${f(best.p / STC_POWER * 100, 0)}%。${v.shade < 100 ? '被遮的那一段只暗一點，還沒有分出第二個峰。' : ''}`],
         plot: {
           xLabel: '電壓（V）', yLabel: power ? '功率（W）' : '電流（A）', x: [0, 46], y: power ? [0, 440] : [0, 12.5],
           series: [
@@ -144,7 +148,7 @@ export const LABS = {
     intro: '全橋接 230 V、50 Hz 電網。圖是共模電壓在 250 µs 內的樣子（有效狀態佔 60%）。漏電流是粗估：假設每次跳動後寄生電容都充放到位，不含迴路電感與諧振的影響。30 mA 是本頁的教學參考線，實際門檻以適用標準為準。',
     knobs: [
       ['c', '電池板對地的寄生電容', 10, 400, 10, 100, 'nF'],
-      ['vdc', '直流鏈電壓', 300, 450, 10, 400, 'V'],
+      ['vdc', '直流鏈電壓', 330, 450, 10, 400, 'V'],
       ['fs', '開關頻率', 4, 20, 1, 16, 'kHz'],
     ],
     choices: [['mode', '調變方式', [['uni', '單極性'], ['fixed', '雙極性或解耦型']]]],
@@ -194,7 +198,9 @@ export const LABS = {
           ['歐洲效率', `${f(eu * 100, 2)}%`], ['CEC 效率', `${f(cec * 100, 2)}%`], ['10% 負載時的效率', `${f(eta(0.1) * 100, 2)}%`],
         ],
         status: gap > 1
-          ? ['bad', `${beyond ? '效率一路上升到滿載才最高。' : ''}固定損失讓輕載效率掉得快：10% 負載只剩 ${f(eta(0.1) * 100, 1)}%。歐洲效率比峰值低 ${f(gap, 2)} 個百分點，在日照偏弱的地方會直接少發電。`]
+          ? (eta(1) < eta(0.1)
+            ? ['bad', `平方項讓重載效率掉得快：峰值在 ${f(top.load * 100, 0)}% 負載，滿載只剩 ${f(eta(1) * 100, 1)}%。歐洲效率比峰值低 ${f(gap, 2)} 個百分點，主要是權重最大的 50% 與 100% 負載被拖累。`]
+            : ['bad', `${beyond ? '效率一路上升到滿載才最高。' : ''}固定損失讓輕載效率掉得快：10% 負載只剩 ${f(eta(0.1) * 100, 1)}%。歐洲效率比峰值低 ${f(gap, 2)} 個百分點，在日照偏弱的地方會直接少發電。`])
           : beyond ? ['idle', `固定損失比平方項大，效率一路上升到滿載才最高。歐洲效率比滿載效率低 ${f(gap, 2)} 個百分點。`]
             : ['ok', `效率在 ${f(top.load * 100, 0)}% 負載最高。歐洲效率比峰值低 ${f(gap, 2)} 個百分點，CEC 效率比歐洲效率${cec >= eu ? '高' : '低'} ${f(Math.abs(cec - eu) * 100, 2)} 個百分點：差別來自兩組權重看重的負載點不同。`],
         plot: {

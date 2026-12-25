@@ -37,7 +37,7 @@ export const LABS = {
           ['線性上限', `m = ${f(limit, 3)}（線電壓有效值 ${f(top.lineRms, 0)} V）`],
         ],
         status: v.m === 0 ? ['idle', 'm = 0：三個橋臂的占空比都是 50%，三相輸出相同，線電壓沒有基波。']
-          : s.saturated ? ['bad', `m = ${f(v.m)} 超過線性上限 ${f(limit, 3)}：命令的頂端被載波削掉，線電壓基波峰值只有 ${f(linePeak, 0)} V，比公式算的 ${f(ideal, 0)} V 少，而且多出低次諧波。`]
+          : s.saturated ? ['bad', `m = ${f(v.m)} 超過線性上限 ${f(limit, 3)}：命令的頂端被載波削掉，線電壓基波峰值${f(linePeak, 0) === f(ideal, 0) ? `約 ${f(linePeak, 0)} V，已經比公式算的略少（差不到 1 V）` : `只有 ${f(linePeak, 0)} V，比公式算的 ${f(ideal, 0)} V 少`}，而且多出低次諧波。`]
           : v.mode === 'svpwm' ? ['ok', `三相一起加零序量，線電壓不變，m 可以用到 1.155。現在線電壓峰值是 Vdc 的 ${f((100 * linePeak) / v.vdc, 1)}%，上限是 100%。`]
           : ['ok', `線電壓基波峰值 = ${f(v.m)} × 0.866 × ${f(v.vdc, 0)} = ${f(linePeak, 0)} V。純弦波命令最多用到 m = 1，也就是 Vdc 的 86.6%。`],
         plot: {
@@ -277,7 +277,7 @@ export const LABS = {
         ],
         status: s.iPeak === 0 ? ['idle', '沒有電流：變流器掛在電網上，但不送也不收功率。']
           : lim.limited ? ['bad', `相電流峰值 ${f(s.iPeak, 1)} A 超過上限 ${BASE.iMax} A。控制器會把電流向量等比例縮回去：id = ${f(lim.id, 1)} A、iq = ${f(lim.iq, 1)} A，功率跟著變少。`]
-          : v.grid < 90 ? ['bad', `電網電壓只剩 ${f(v.grid, 0)}%：同樣的電流，有功從 ${f(rated.p / 1000)} kW 掉到 ${f(s.p / 1000)} kW。想送回原來的功率，id 要放大到 ${f((v.id * 100) / v.grid, 1)} A${Math.hypot((v.id * 100) / v.grid, v.iq) > BASE.iMax ? '，已經超過電流上限' : ''}。`]
+          : v.grid < 90 && v.id !== 0 ? ['bad', `電網電壓只剩 ${f(v.grid, 0)}%：同樣的電流，${v.id < 0 ? '吸收的有功' : '有功'}從 ${f(Math.abs(rated.p) / 1000)} kW 掉到 ${f(Math.abs(s.p) / 1000)} kW。想${v.id < 0 ? '維持' : '送回'}原來的功率，id 要放大到 ${f((v.id * 100) / v.grid, 1)} A${Math.hypot((v.id * 100) / v.grid, v.iq) > BASE.iMax ? '，已經超過電流上限' : ''}。`]
           : v.iq !== 0 ? ['ok', `iq 為${v.iq < 0 ? '負，Q 為正：變流器向電網送出無功' : '正，Q 為負：變流器從電網吸收無功'}。有功仍然只由 id 決定，但相電流峰值從 ${f(Math.abs(v.id), 1)} A 增加到 ${f(s.iPeak, 1)} A，佔用了電流額度。`]
           : v.id < 0 ? ['ok', `id 為負、iq = 0：功率由電網流向直流鏈，變流器當整流器用。A 相電流和 A 相電壓剛好反相，${f(-s.p / 1000)} kW 全部是有功。`]
           : ['ok', `iq = 0，功率因數 1：P = 1.5 × ${f(vd, 0)} × ${f(v.id, 0)} = ${f(s.p / 1000)} kW，A 相電流和 A 相電壓完全同相。`],

@@ -6,6 +6,8 @@ import {
 } from './model.js';
 
 const f = (n, d = 2) => n.toFixed(d).replace('-', '−');
+// 旋鈕的值是 0.1、0.05 這種小數，相減後會差一點點；和門檻比較之前先消掉浮點誤差。
+const snap = (n) => Math.round(n * 1e6) / 1e6;
 const MODE = { cv: '定電壓', cp: '定功率', cc: '定電流' };
 
 export const LABS = {
@@ -136,7 +138,9 @@ export const LABS = {
     compute(v) {
       const overshoot = 0.8, rated = 10, device = 15;
       const s = ladder({ rated, device, overshoot, ...v });
-      const peak = s.limitHigh + overshoot, trips = s.gap < 0;
+      for (const key of ['ratedMargin', 'gap', 'deviceMargin']) s[key] = snap(s[key]);
+      // 間隔要大於 0 才成立：剛好等於 0 時，限制的最高點已經碰到跳脫最早的動作點。
+      const peak = s.limitHigh + overshoot, trips = s.gap <= 0;
       // 最壞情況的波形：限制在最高動作點才開始壓，0.3 ms 內衝到峰值，再回到限制值。
       const wave = [[0, 8], [1, 8]];
       const rise = (peak - 8) / 0.3;
@@ -227,7 +231,9 @@ export const LABS = {
           ['400 到 450 V', ms(t450)], ['450 到 500 V', Number.isFinite(t450) ? ms(t500) : '不會到達'],
           ['判定需要', `${f(detect, 1)} ms`], ['判定後剩下的時間', Number.isFinite(margin) ? `${f(margin, 2)} ms` : '不受限'],
         ],
-        status: !Number.isFinite(t450) ? ['ok', `洩放電阻在 430 V 能吃掉 330 W，多出來的只有 ${f(v.dP, 0)} W。電壓最高停在約 ${f(Math.max(430, settle), 0)} V，到不了過壓門檻。它是限制，不是保護：電阻的發熱要另外算。`]
+        status: !Number.isFinite(t450) ? ['ok', settle <= 430
+          ? `洩放電阻在 430 V 能吃掉 330 W，多出來的只有 ${f(v.dP, 0)} W。電壓停在約 430 V，到不了過壓門檻。它是限制，不是保護：電阻的發熱要另外算。`
+          : `洩放電阻在 430 V 只吃得掉 330 W，比多出來的 ${f(v.dP, 0)} W 少，電壓還會再升；但它消耗的功率隨電壓平方增加，到約 ${f(settle, 0)} V 就吃得掉全部，電壓停在那裡，到不了過壓門檻。它是限制，不是保護：電阻的發熱要另外算。`]
           : !Number.isFinite(t500) ? ['idle', `電壓會越過 450 V，保護會動作；但就算沒有人關斷，洩放電阻也讓它停在約 ${f(settle, 0)} V，到不了電容額定。電阻此時要長時間消耗 ${f(v.dP, 0)} W，撐不久，還是得靠保護把來源關掉。`]
           : margin < 0 ? ['bad', `電壓從 450 V 走到 500 V 只要 ${ms(t500)}，軟體判定卻要 ${f(detect, 1)} ms。等判定完成，電容已經超過額定。要用比較器直接關、加大電容，或縮短取樣週期。`]
           : margin < detect ? ['idle', `來得及，但判定完只剩 ${f(margin, 2)} ms 讓功率級真的停下來。關斷動作與下一次取樣的等待都要算進去。`]
@@ -251,7 +257,7 @@ export const LABS = {
       ['fswKHz', '開關頻率', 20, 150, 10, 100, 'kHz'],
       ['ipk', '輸出電流峰值', 1, 15, 0.5, 10, 'A'],
     ],
-    choices: [['comp', '補償方式', [['none', '不補償'], ['sign', '只看電流方向'], ['band', '電流小於漣波時不補']]]],
+    choices: [['comp', '補償方式', [['none', '不補償'], ['sign', '只看電流方向'], ['band', '電流小於漣波的一半時不補']]]],
     compute(v) {
       const ripple = 1.25, d = deadTime({ vbus: UNIT.vbus, tdNs: v.tdNs, fswKHz: v.fswKHz });
       const pts = Array.from({ length: 361 }, (_, k) => {
@@ -267,8 +273,8 @@ export const LABS = {
         ],
         status: v.comp === 'none' && small ? ['ok', `電流峰值小於漣波的一半，每個開關週期電流都會換方向，兩個切換都由電感電流自己完成，這個理想模型裡沒有死區誤差。`]
           : v.comp === 'none' ? ['bad', `電流為正時少 ${f(d.dV, 1)} V，為負時多 ${f(d.dV, 1)} V：誤差是一個和電流反向的方波，基波峰值 ${f(squareFundamental(d.dV), 1)} V，另外帶 3、5、7 次諧波。過零附近有一小段沒有誤差，所以誤差在那裡連跳兩次，輸出波形出現折角。`]
-          : v.comp === 'sign' ? ['bad', `${small ? '整個週期' : '大電流的部分補掉了；但過零附近'}電流小於漣波，本來沒有誤差，補償卻照樣加了 ${f(d.dV, 1)} V，反而做出誤差。只看方向的補償，在過零附近是幫倒忙。`]
-          : ['ok', `大電流時依方向補 ${f(d.dV, 1)} V，電流小於漣波時不補，理想模型下誤差為零。實際元件的切換快慢隨電流改變，邊界不會這麼乾淨，補償量要用實測微調。`],
+          : v.comp === 'sign' ? ['bad', `${small ? '整個週期' : '大電流的部分補掉了；但過零附近'}電流小於漣波的一半，本來沒有誤差，補償卻照樣加了 ${f(d.dV, 1)} V，反而做出誤差。只看方向的補償，在過零附近是幫倒忙。`]
+          : ['ok', `大電流時依方向補 ${f(d.dV, 1)} V，電流小於漣波的一半時不補，理想模型下誤差為零。實際元件的切換快慢隨電流改變，邊界不會這麼乾淨，補償量要用實測微調。`],
         plot: {
           xLabel: '輸出相位（度）', yLabel: '平均電壓誤差（V）', x: [0, 360], y: [-35, 35],
           series: [
@@ -291,6 +297,7 @@ export const LABS = {
     choices: [['at', '在哪一段取樣', [['on', '導通段中點'], ['off', '關斷段中點']]]],
     compute(v) {
       const duty = v.dutyPct / 100, r = legRipple({ duty }), s = sampleAt({ duty, at: v.at, offsetUs: v.offsetUs });
+      s.edgeUs = snap(s.edgeUs);
       const other = v.at === 'on' ? '關斷段' : '導通段', here = v.at === 'on' ? '導通段' : '關斷段';
       const wave = Array.from({ length: 301 }, (_, k) => { const t = -5 + k * 0.05; return [t, rippleAt({ duty, t })]; });
       return {

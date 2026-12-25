@@ -202,12 +202,23 @@ test('lab statuses describe what the model shows', () => {
   assert.match(run('pv-arch', { cls: '1500', tCold: -30, tHot: 85 }).status[1], /沒有可用的片數/);
   assert.equal(run('pv-transformerless', {}).status[0], 'bad');
   assert.equal(run('pv-transformerless', { mode: 'fixed' }).status[0], 'ok');
-  assert.equal(run('pv-transformerless', { c: 10, vdc: 300, fs: 4 }).status[0], 'idle');
+  // 直流鏈的下限高於 230 V 電網的峰值 325 V；最小的組合是 2 × 4000 × 10 nF × 165 V = 13.2 mA
+  assert.ok(LABS['pv-transformerless'].knobs.find((k) => k[0] === 'vdc')[2] > Math.SQRT2 * 230);
+  assert.equal(run('pv-transformerless', { c: 10, vdc: 330, fs: 4 }).status[0], 'idle');
+  assert.equal(run('pv-transformerless', { c: 10, vdc: 330, fs: 4 }).readouts[2][1], '13 mA');
   assert.equal(run('pv-transformerless', {}).readouts[2][1], '640 mA');
   assert.deepEqual(run('pv-grid-code', {}).readouts.slice(0, 3).map((r) => r[1]), ['97.18%（63% 負載）', '96.41%', '96.87%']);
   assert.equal(run('pv-grid-code', { p0: 2 }).status[0], 'bad');
+  assert.match(run('pv-grid-code', { p0: 2 }).status[1], /固定損失讓輕載效率掉得快/);
+  // 固定損失最小、平方項最大：峰值在 √(0.1 ÷ 4) = 16% 負載，10% 負載（98.4%）比滿載（1 ÷ 1.043 = 95.9%）高，拖累的是重載
+  assert.match(run('pv-grid-code', { p0: 0.1, k1: 0.2, k2: 4 }).status[1], /^平方項讓重載效率掉得快：峰值在 16% 負載，滿載只剩 95\.9%/);
   assert.equal(run('pv-grid-code', { p0: 0.3, k2: 0.2 }).status[0], 'idle');
   assert.match(run('pv-curve', { shade: 95 }).status[1], /還沒有分出第二個峰/);
+  // 開路電壓的變化分成溫度與照度兩份：100 W/m² 時 2.4 × ln 0.1 = −5.5 V 全部來自照度；65 °C 時 40 × (−0.003) × 40 = −4.8 V 全部來自溫度
+  assert.match(run('pv-curve', { g: 100 }).status[1], /開路電壓低了 5\.5 V（溫度 0 V、照度 −5\.5 V）/);
+  assert.match(run('pv-curve', { t: 65 }).status[1], /開路電壓低了 4\.8 V（溫度 −4\.8 V、照度 0 V）/);
+  assert.match(run('pv-curve', {}).status[1], /開路電壓幾乎相同。/);
+  assert.match(run('pv-curve', { g: 600, t: -10 }).status[1], /開路電壓高了 3\.0 V（溫度 \+4\.2 V、照度 −1\.2 V）/);  // 40 × 0.003 × 35 = 4.2；2.4 × ln 0.6 = −1.23
   assert.equal(run('pv-zsource', {}).status[0], 'ok');
   assert.equal(run('pv-zsource', { d0: 0 }).status[0], 'idle');
   assert.equal(run('pv-zsource', { d0: 0.4 }).status[0], 'bad');

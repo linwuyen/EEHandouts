@@ -55,8 +55,8 @@ export const LABS = {
         status = v.precharge === 'open'
           ? ['idle', `預充電阻開路，直流鏈一直是 0 V。${T.precharge} ms 逾時後打開預充繼電器並回報；主繼電器沒有閉合，所以沒有湧浪。沒有逾時的話，程式會永遠停在這一步。`]
           : ['bad', `時間常數 ${f(r.tauMs)} ms，充到 90% 再維持，超過 ${T.precharge} ms 的逾時：正常的機器被判成失敗。電阻或電容改了，逾時要跟著重算。`];
-      } else if (v.mode === 'fixed' && r.deltaV > 60) {
-        status = ['bad', `固定等 ${POWERUP.fixedMs} ms 就閉合：直流鏈才 ${f(r.closeV)} V，和輸入峰值差 ${f(r.deltaV)} V，湧浪約 ${f(r.inrushA)} A。命令照時間送了，電容其實還沒充好。`];
+      } else if (v.mode === 'fixed' && r.closeV < POWERUP.prechargeFraction * PSU.vPeak) {
+        status = ['bad', `固定等 ${POWERUP.fixedMs} ms 就閉合：直流鏈才 ${f(r.closeV)} V，還沒到 293 V 的門檻，和輸入峰值差 ${f(r.deltaV)} V，湧浪約 ${f(r.inrushA)} A。命令照時間送了，電容其實還沒充好。`];
       } else if (r.failed === 'bus') {
         status = ['bad', `直流鏈沒有在 ${T.bus} ms 內到 380 V 並維持 ${f(v.holdMs)} ms，判定逾時，依相反順序退回：停輸入級、打開主繼電器、打開預充。`];
       } else if (v.mode === 'fixed') {
@@ -147,7 +147,7 @@ export const LABS = {
       if (r.result === 'queue') {
         status = ['idle', '啟動中先記下來，回覆「已排隊」而不是「成功」。啟動完成時再檢查一次：沒有過期、仍在範圍內，才套用；過期就丟掉並通知對方。'];
       } else if (r.result === 'accept') {
-        status = ['ok', v.cmd === 'off' ? (v.state === 'standby' || v.state === 'stopping' ? '輸出本來就關著或正在關：往安全方向的命令重複送也回成功。' : '「輸出關」在任何狀態都接受：中止目前的動作，走停止或退回流程。')
+        status = ['ok', v.cmd === 'off' ? (['standby', 'stopping', 'clearing', 'latched'].includes(v.state) ? '輸出本來就關著或正在關：往安全方向的命令重複送也回成功。' : '「輸出關」在任何狀態都接受：中止目前的動作，走停止或退回流程。')
           : v.cmd === 'setv' ? (v.state === 'running' ? `${f(v.value)} V 在上限 40 V 以內，運轉中直接套用，輸出由緩升或緩降走過去。` : `${f(v.value)} V 在範圍內，先存起來；輸出沒有開，所以不會輸出。`)
             : v.cmd === 'clear' ? '原因碼 0：開始清除。機器進入「故障清除中」，重新評估故障是否還成立。'
               : v.cmd === 'on' && v.state === 'running' ? '輸出已經開著，要求與現況一致，回覆成功，不重新啟動。'
@@ -209,7 +209,7 @@ export const LABS = {
   'dseq-ac-qualify': {
     kicker: 'LAB · 輸入資格與瞬斷',
     title: '瞬斷時，誰先到：恢復、宣告異常，還是欠壓？',
-    intro: '輸入 50 Hz，每半週 10 ms 結算一次；連續 M 次不合格才宣告輸入異常。直流鏈從 400 V 放電，低於 320 V 就欠壓。瞬斷不會剛好從半週起點開始，所以這裡只用保守的界線，而且只看電壓有效值這一項：最慢 M + 1 個半週一定宣告；短於 M − 2 個半週一定不會。數字都是教學虛構。',
+    intro: '輸入 50 Hz，每半週 10 ms 結算一次；連續 M 次不合格才宣告輸入異常。直流鏈從 400 V 放電，低於 320 V 就欠壓。瞬斷不會剛好從半週起點開始，所以這裡只用保守的界線，而且只看電壓有效值這一項：最慢 M + 1 個半週一定宣告；不超過 M − 2 個半週一定不會。數字都是教學虛構。',
     knobs: [
       ['dropMs', '瞬斷長度', 0, 100, 2, 16, 'ms'],
       ['m', '不合格次數 M', 1, 6, 1, 2, '次'],
@@ -222,7 +222,7 @@ export const LABS = {
       const readouts = [
         ['直流鏈保持時間', `${f(r.holdMs, 1)} ms`],
         ['最慢多久宣告異常', `${f(r.worstMs)} ms`],
-        ['保證不被宣告的瞬斷', r.rideMs > 0 ? `短於 ${f(r.rideMs)} ms` : '沒有保證'],
+        ['保證不被宣告的瞬斷', r.rideMs > 0 ? `不超過 ${f(r.rideMs)} ms` : '沒有保證'],
         ['直流鏈最低電壓', `${f(r.endV)} V`],
         ['宣告到欠壓的餘裕', `${f(r.marginMs, 1)} ms`],
       ];
@@ -275,7 +275,7 @@ export const LABS = {
         : r.hoursBetween < 1000
           ? ['bad', `來得及反應，但平均 ${span(r.hoursBetween)}就誤報一次。現場會覺得機器常常無故停機，最後有人把保護關掉。`]
           : r.hoursBetween < 100000
-            ? ['idle', `來得及反應，單看一台平均 ${span(r.hoursBetween)}才誤報一次。但一百台同時運轉時，頻率就是一百倍；出貨量大的產品還要再多等幾次，或縮短檢查週期。`]
+            ? ['idle', `來得及反應，單看一台平均 ${span(r.hoursBetween)}才誤報一次。但一百台同時運轉時，頻率就是一百倍；出貨量大的產品還要再多等幾次；延遲不夠用時，縮短檢查週期來換更多次數。`]
             : ['ok', `最慢 ${f(r.worstMs, 1)} ms 判定，在 ${f(v.deadlineMs)} ms 以內；誤報粗估平均 ${span(r.hoursBetween)}一次。每多一次，誤報再乘上 ${f(v.pPct, 1)}%。`];
       return {
         readouts, status,

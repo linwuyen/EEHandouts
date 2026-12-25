@@ -190,3 +190,21 @@ test('labs: the default view and the telling cases say the right thing', () => {
   assert.equal(run('dloop-center-sample', { dutyPct: 6 }).status[0], 'bad');
   assert.equal(run('dloop-center-sample', { dutyPct: 6, at: 'off' }).status[0], 'ok');
 });
+
+test('labs: a value exactly on a threshold is judged by the value, not by floating-point noise', () => {
+  const run = (id, patch = {}) => LABS[id].compute({ ...defaults(LABS[id]), ...patch });
+  // 10.3 − 0.3 剛好是額定 10 A：限制沒有低於額定，不能說「比額定還低」
+  assert.ok(!run('dloop-limit-first', { limit: 10.3, errLimit: 0.3, trip: 14, errTrip: 0.5 }).status[1].startsWith('限制最早'));
+  // 間隔剛好 0：(11.1 − 0.3) − (10 + 0 + 0.8) = 0，不算成立（間隔要大於 0）
+  assert.equal(run('dloop-limit-first', { limit: 10, errLimit: 0, trip: 11.1, errTrip: 0.3 }).status[0], 'bad');
+  // 間隔剛好 0.2 A：不該被當成「不到 0.2」
+  assert.equal(run('dloop-limit-first', { limit: 10, errLimit: 0, trip: 11, errTrip: 0 }).status[0], 'ok');
+  // duty 18% 的導通段半寬 0.9 µs，偏 0.4 µs 後離切換剛好 0.5 µs：符合規則
+  for (const offsetUs of [0.4, -0.4]) assert.notEqual(run('dloop-center-sample', { dutyPct: 18, offsetUs }).status[0], 'bad');
+  assert.equal(run('dloop-center-sample', { dutyPct: 18, offsetUs: 0.45 }).status[0], 'bad');
+  // 洩放 560 Ω 在 430 V 吃 330 W：多出 350 W 時吃不完，電壓停在 √(350 × 560) ≈ 443 V，仍低於 450 V
+  near(Math.sqrt(350 * 560), 442.72, 0.01);
+  const over = run('dloop-bus-runaway', { dP: 350, bleed: 'on' }).status;
+  assert.equal(over[0], 'ok'); assert.ok(over[1].includes('443 V') && !over[1].includes('只有'));
+  assert.ok(run('dloop-bus-runaway', { dP: 300, bleed: 'on' }).status[1].includes('只有 300 W'));
+});

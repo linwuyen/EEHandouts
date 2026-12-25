@@ -184,7 +184,7 @@ export const busAfterMs = (capUf, powerW, ms, v0 = PSU.busV) => Math.sqrt(Math.m
  * 一次瞬斷：直流鏈欠壓、輸入異常宣告與瞬斷結束，誰先到。每半週結算一次，連續 m 次不合格才宣告。
  * 瞬斷不會剛好從半週起點開始，所以只用兩個保守的界線：
  *   worstMs = (m + 1) 個半週：瞬斷這麼長一定被宣告，而且宣告不會比這更晚（第一個半週可能只缺一小段，還算合格）。
- *   rideMs  = (m − 2) 個半週：比這短的瞬斷最多碰到 m − 1 次結算，一定不會被宣告（m ≤ 2 時沒有這種保證）。
+ *   rideMs  = (m − 2) 個半週：不超過這個長度的瞬斷最多碰到 m − 1 次結算，一定不會被宣告（m ≤ 2 時沒有這種保證）。
  *             只考慮電壓有效值這一項；頻率與對稱的量測若也被瞬斷打亂，還會多影響一次結算。
  * outcome：ride（一定撐過）、maybe（可能宣告，直流鏈沒有欠壓）、declared（一定先宣告）、uv（欠壓可能先到）。
  */
@@ -192,7 +192,7 @@ export function acQualify({ dropMs, m, powerW, capUf, halfMs = AC.halfMs }) {
   const holdMs = holdupMs(capUf, powerW), worstMs = (m + 1) * halfMs, rideMs = Math.max(0, m - 2) * halfMs;
   const dischargeMs = Math.min(dropMs, holdMs);
   const eps = 1e-9; // 36 ms 這類整數結果會帶浮點尾數
-  const outcome = dropMs <= holdMs + eps && (dropMs === 0 || dropMs < rideMs) ? 'ride'
+  const outcome = dropMs <= holdMs + eps && (dropMs === 0 || dropMs <= rideMs) ? 'ride'
     : worstMs <= holdMs + eps ? (dropMs >= worstMs ? 'declared' : 'maybe')
       : dropMs > holdMs + eps ? 'uv' : 'maybe';
   return { holdMs, worstMs, rideMs, dischargeMs, endV: busAfterMs(capUf, powerW, dischargeMs), marginMs: holdMs - worstMs, outcome };

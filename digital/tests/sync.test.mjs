@@ -29,6 +29,10 @@ test('closing: vector difference, phase window, dwell time and lead angle', () =
   near(m.closeInrush({ v1: 230, v2: 230, thetaDeg: 10, zLoop: 2 }).amps, 20.05, 0.01);
   near(m.phaseWindowDeg({ v: 230, zLoop: 1, limitA: 10 }), 2.49, 0.005);
   near(m.phaseWindowDeg({ v: 230, zLoop: 1, limitA: 1000 }), 180);
+  // 大小差 8 V：sin²(θ/2) = (10² − 8²) / (4 × 230 × 238)，θ = 1.469°；大小差 12 V 已經超過 10 V，沒有窗
+  near(m.phaseWindowDeg({ v: 230, v2: 238, zLoop: 1, limitA: 10 }), 1.469, 0.005);
+  near(at(1.469, 238).amps, 10, 0.01);
+  near(m.phaseWindowDeg({ v: 230, v2: 242, zLoop: 1, limitA: 10 }), 0);
   near(m.windowTimeS({ thetaDeg: 2, dfHz: 0.1 }), 0.1111, 1e-4);
   near(m.windowTimeS({ thetaDeg: 2, dfHz: 1 }), 0.0111, 1e-4);
   near(m.leadAngleDeg({ dfHz: 0.1, relayMs: 15 }), 0.54);
@@ -174,6 +178,11 @@ test('labs: default readouts agree with the worked examples in the lesson text',
   assert.equal(read(first('dsync-droop'))['第二台電流'], '15.0 A');
   assert.equal(read(first('dsync-close'))['衝擊電流'], '40.1 A');
   assert.equal(read(first('dsync-close', { theta: 2 }))['窗內停留時間'], '138.4 ms');
+  // 大小差 8 V 時窗縮到 ±1.47°：2° 已經在窗外，狀態與讀值要一致
+  assert.equal(read(first('dsync-close', { theta: 2, dv: 8 }))['允許的相位窗'], '±1.47°');
+  assert.equal(first('dsync-close', { theta: 2, dv: 8 }).status[0], 'bad');
+  assert.equal(first('dsync-close', { theta: 1, dv: 8 }).status[0], 'ok');
+  assert.equal(first('dsync-close', { theta: 0, dv: 2, z: 0.2 }).status[0], 'bad');
   assert.equal(read(first('dsync-phase'))['磁通峰值'], '2.00 倍');
   assert.equal(first('dsync-phase', { alpha: 90 }).status[0], 'ok');
   assert.equal(read(first('dsync-multi'))['相位誤差'], '0.92°');

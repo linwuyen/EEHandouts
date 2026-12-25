@@ -63,6 +63,7 @@ export function checkChapter(c, MATH, {diagrams = {}, minSections = 3} = {}) {
       for (const k of Object.keys(s)) assert.ok(['title', 'paras', 'diagram', 'tex', 'table', 'detail', 'after'].includes(k), `${l.id} unknown section field ${k}`);
     }
     for (const k of Object.keys(l)) assert.ok(['id', 'title', 'pages', 'lead', 'explain', 'formula', 'example', 'points', 'trap', 'quiz', 'sections', 'open'].includes(k), `${l.id} unknown lesson field ${k}`);
+    if (l.open !== undefined) checkOpen(l);
   }
   // Choice wording must not give the answer away (the same rule tests/content-contracts.mjs applies to every volume):
   // a correct choice that is clearly the longest is a cue learners can use without knowing the topic.
@@ -85,6 +86,22 @@ export function checkChapter(c, MATH, {diagrams = {}, minSections = 3} = {}) {
 }
 
 /** Exercise groups of one chapter: {lessonId: [exercise, ...]}. `seen` collects ids across chapters. */
+// Open questions (learning-core kind 'open'): the learner writes an answer, compares it with the key points and grades it.
+export function checkOpen(l) {
+  assert.ok(Array.isArray(l.open) && l.open.length > 0, `${l.id}.open must be a non-empty list`);
+  const ids = new Set();
+  for (const o of l.open) {
+    assert.ok(o && /^[a-z0-9-]+$/.test(o.id) && !ids.has(o.id), `${l.id} open id ${o && o.id} must be a unique slug`);
+    ids.add(o.id);
+    for (const k of ['q', 'hint', 'a']) assert.ok(typeof o[k] === 'string' && o[k].trim().length >= 10, `${l.id}:${o.id}.${k}`);
+    assert.ok(Array.isArray(o.keys) && o.keys.length >= 3 && o.keys.length <= 5 && o.keys.every(k => typeof k === 'string' && k.trim()), `${l.id}:${o.id} needs 3 to 5 key points`);
+    for (const k of Object.keys(o)) assert.ok(['id', 'q', 'hint', 'keys', 'a'].includes(k), `${l.id}:${o.id} unknown open field ${k}`);
+    // The question must ask for a reason, not a number: numbers belong to the graded exercises.
+    assert.ok(/為什麼|為何|怎麼|如何|什麼|哪|會不會|能不能|是否/.test(o.q), `${l.id}:${o.id} asks for an explanation`);
+  }
+  return l.open.length;
+}
+
 export function checkExercises(groups, c, {seen = new Set(), every = true, perLesson = 2} = {}) {
   const ids = Array.from(c.lessons, l => l.id);
   for (const key of Object.keys(groups)) assert.ok(ids.includes(key), 'exercise group for unknown lesson ' + key);
