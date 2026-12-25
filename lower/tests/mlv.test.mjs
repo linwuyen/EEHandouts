@@ -113,6 +113,9 @@ test('neutral point: drift, third-harmonic current and ripple', () => {
   near(m.npCurrent({ m: 0, ipk: 30, phiDeg: 20, thetaDeg: 77 }), 0, 1e-9);
   const w = m.npWave({ vdc: 800, inp: 2, i3: 0, f: 50, cUp: 2000e-6, cDn: 2000e-6, t: 0.1 });
   near(w.up, 450); near(w.down, 350);
+  // 手算：5 A × 0.2 s ÷ 1000 µF = 1000 V，超過半個直流電壓；電容電壓和固定在 800 V，所以停在 800 V 與 0 V。
+  const far = m.npWave({ vdc: 800, inp: 5, i3: 0, f: 50, cUp: 500e-6, cDn: 500e-6, t: 0.2 });
+  near(far.up, 800); near(far.down, 0);
 });
 
 test('cascaded H-bridge and modular multilevel', () => {

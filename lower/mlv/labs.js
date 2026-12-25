@@ -189,7 +189,7 @@ export const LABS = {
     compute(v) {
       const c = v.c * 1e-6, tEnd = v.t / 1000, on = v.bal === 'on';
       const net = on ? Math.max(0, v.inp - BALANCE_MAX) : v.inp;
-      const drift = npDrift({ inp: net, cUp: c, cDn: c, dt: tEnd });
+      const drift = Math.min(VDC / 2, npDrift({ inp: net, cUp: c, cDn: c, dt: tEnd }));   // 中點最多偏移半個直流電壓
       const amp = npRippleAmp({ i3: v.i3, f: 50, cUp: c, cDn: c });
       const ts = Array.from({ length: 401 }, (_, k) => tEnd * k / 400);
       const wave = ts.map((t) => npWave({ vdc: VDC, inp: net, i3: v.i3, f: 50, cUp: c, cDn: c, t }));
@@ -253,7 +253,7 @@ export const LABS = {
           ['三相的隔離直流源', `${r.sources} 個`],
         ],
         status: n === 1 ? ['idle', '只有一個單元，就是普通的單相全橋：三階，等效頻率是開關頻率的 2 倍。再串一個單元，階數多兩階，等效頻率再加一份。']
-          : used < r.phaseLevels ? ['idle', `調變比 ${f(v.m)} 時弦波峰值只到 ${f(v.m * n, 1)} 個單元電壓，實際只用到 ${used} 階，階梯比滿載時粗。輸出電壓低的時候，多階的好處會打折。`]
+          : used < r.phaseLevels ? ['idle', `調變比 ${f(v.m)} 時弦波峰值只到 ${f(v.m * n, 1)} 個單元電壓，用最接近的階去逼近時只用到 ${used} 階，階梯比滿載時粗。輸出電壓低的時候，多階的好處會打折。`]
           : ['ok', `每相 ${n} 個單元，相電壓 ${r.phaseLevels} 階全部用上；每個開關只切 ${f(v.fsw, 1)} kHz，輸出看到的卻是 ${f(r.fEff / 1000, 1)} kHz。代價是 ${r.sources} 個互相隔離的直流源。`],
         plot: {
           xLabel: '基本波角度（度）', yLabel: '相電壓（kV）', x: [0, 360], y: [-peak * 1.15, peak * 1.15],

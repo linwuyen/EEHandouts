@@ -127,7 +127,32 @@ try {
     await go(page, 'lower.html#map');
     assert.ok(await page.locator('#main-content svg').count() > 0);
     await go(page, 'lower.html#progress');
-    assert.match(await page.locator('#main-content').textContent(), /全部 86 張卡/);
+    assert.match(await page.locator('#main-content').textContent(), /全部 110 張卡/);
+    assert.deepEqual(errors, []);
+    await page.evaluate(() => { localStorage.removeItem('ee.lower.done'); localStorage.removeItem('ee.lower.done.learn'); });
+  });
+
+  await run('open questions: write, compare with key points, self-grade', async () => {
+    await go(page, 'lower.html#home');
+    await page.evaluate(() => window.EE_CHAPTERS.ensure('all'));
+    const withOpen = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.filter(l => l.open).map(l => ({c: c.id, id: l.id, n: l.open.length, first: l.open[0].id}))));
+    assert.equal(withOpen.reduce((n, l) => n + l.n, 0), 24, 'four open questions a chapter');
+    assert.equal(new Set(withOpen.map(l => l.c)).size, 6, 'every chapter has open questions');
+    const l = withOpen[0];
+    await go(page, `lower.html#lesson/${l.c}/${l.id}`);
+    const items = page.locator('#lesson-open .open-item');
+    assert.equal(await items.count(), l.n);
+    const first = items.first();
+    assert.equal(await first.locator('.open-result').isHidden(), true, 'answer hidden before writing');
+    await first.locator('textarea').fill('我的答案');
+    await first.locator('[data-action="open-reveal"]').click();
+    await first.locator('.open-result').waitFor();
+    assert.ok((await first.locator('.open-result .open-keys li').count()) >= 3, 'key points listed');
+    assert.ok((await first.locator('.open-result .open-mine').innerText()).includes('我的答案'));
+    await first.locator('.open-result').waitFor();
+    await first.locator('.open-result .grade-hard').click();
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('ee.lower.done.learn') || '{}').cards || {});
+    assert.ok(stored[`open:${l.id}:${l.first}`], 'self-grade scheduled the open card');
     assert.deepEqual(errors, []);
     await page.evaluate(() => { localStorage.removeItem('ee.lower.done'); localStorage.removeItem('ee.lower.done.learn'); });
   });

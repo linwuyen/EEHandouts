@@ -56,16 +56,16 @@ export const LABS = {
     compute(v) {
       const at = (thetaDeg) => closeInrush({ v1: UNIT.vRms, v2: UNIT.vRms + v.dv, thetaDeg, zLoop: v.z });
       const s = at(v.theta);
-      const win = phaseWindowDeg({ v: UNIT.vRms, zLoop: v.z, limitA: INRUSH_LIMIT_A });
+      const win = phaseWindowDeg({ v: UNIT.vRms, v2: UNIT.vRms + v.dv, zLoop: v.z, limitA: INRUSH_LIMIT_A });
       const stayMs = windowTimeS({ thetaDeg: win, dfHz: v.df }) * 1000;
       const lead = leadAngleDeg({ dfHz: v.df, relayMs: UNIT.relayMs });
       const top = at(30).amps * 1.05;
-      const status = v.dv / v.z > INRUSH_LIMIT_A
-        ? ['bad', `相位對齊也沒用：光是 ${f(v.dv, 1)} V 的大小差，除以 ${f(v.z, 1)} Ω 就是 ${f(v.dv / v.z, 1)} A。先把兩台的電壓校近。`]
+      const status = v.dv / v.z > INRUSH_LIMIT_A - 1e-9
+        ?['bad', `相位對齊也沒用：光是 ${f(v.dv, 1)} V 的大小差，除以 ${f(v.z, 1)} Ω 就是 ${f(v.dv / v.z, 1)} A。先把兩台的電壓校近。`]
         : s.amps > INRUSH_LIMIT_A
           ? ['bad', `兩台之間有 ${f(s.dv, 1)} V 的向量電壓差，迴路只有 ${f(v.z, 1)} Ω，衝擊電流 ${f(s.amps, 1)} A，超過允許的 ${INRUSH_LIMIT_A} A。等相位差滑進窗內再合。`]
           : stayMs < UNIT.relayMs
-            ? ['bad', `這個相位差可以合，但頻率差太大：相位只在窗內停留 ${f(stayMs, 1)} ms，比繼電器的 ${UNIT.relayMs} ms 還短，接點還沒閉合就滑出去了。先把頻率拉近。`]
+            ? ['bad', `這個相位差可以合，但頻率差太大：相位只在窗內停留 ${f(stayMs, 1)} ms，比繼電器的 ${UNIT.relayMs} ms 還短。等進了窗才發令，接點還沒閉合就滑出去了；提前發令，又容不下動作時間的變動。先把頻率拉近。`]
             : ['ok', `衝擊電流在允許範圍內，窗內停留 ${f(stayMs, 0)} ms，夠繼電器動作。發令要提前 ${f(lead, 2)}°，接點閉合時才會落在 0° 附近。`];
       return {
         readouts: [['向量電壓差', `${f(s.dv, 1)} V`], ['衝擊電流', `${f(s.amps, 1)} A`], ['允許的相位窗', `±${f(win, 2)}°`], ['窗內停留時間', `${f(stayMs, 1)} ms`], ['發令提前角', `${f(lead, 2)}°`]],
@@ -103,7 +103,7 @@ export const LABS = {
         : overshoot > 0.5 * v.jump
           ? ['bad', `鎖得回來，但相位衝過頭 ${f(overshoot, 0)}°。速度上限壓住了頻率的跳動，卻也讓迴路煞不住車；兩者要一起調。`]
           : v.limit === 'off'
-            ? ['idle', `沒有限制時，比例項在第一拍就把頻率拉開 ${f(free.firstStepHz, 2)} Hz。鎖得快，但接在後面的負載會看到頻率瞬間跳動。`]
+            ? ['idle', `沒有限制時，第一拍就把頻率拉開 ${f(free.firstStepHz, 2)} Hz（比例項加上第一拍的積分）。鎖得快，但接在後面的負載會看到頻率瞬間跳動。`]
             : ['ok', `頻率最多偏移 ${f(r.peakDevHz, 2)} Hz，${f(r.settleS, 2)} 秒後相位回到 1° 以內。沒有限制時第一拍就會跳 ${f(free.firstStepHz, 2)} Hz。`];
       return {
         readouts: [['比例增益 Kp', `${f(kp, 1)} Hz／圈`], ['頻率最大偏移', `${f(r.peakDevHz, 2)} Hz`], ['相位衝過頭', `${f(overshoot, 1)}°`], ['回到 1° 以內', r.settled ? `${f(r.settleS, 2)} s` : `超過 ${seconds} s`]],

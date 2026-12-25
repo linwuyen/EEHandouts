@@ -160,8 +160,12 @@ for (const c of D.chapters) for (const l of c.lessons) {
     openItems.push(l.id + ':' + o.id);
   }
 }
-assert.equal(openItems.length, 13, 'open question count (update README when it changes)');
-assert.ok(read('README.md').includes('13 題開放題'), 'README documents the open questions');
+assert.equal(openItems.length, 29, 'open question count (update README when it changes)');
+assert.ok(read('README.md').includes('數位分冊共 29 題開放題'), 'README documents the open questions');
+for (const id of ['dloop', 'dsync', 'dseq', 'dfw']) {
+  const n = D.chapters.find(c => c.id === id).lessons.reduce((sum, l) => sum + (l.open ? l.open.length : 0), 0);
+  assert.equal(n, 4, id + ' has four open questions');
+}
 
 // ---- employer/product material must not reach the public site
 // The blocked terms (employer and product names, private-repository commit prefixes, board part

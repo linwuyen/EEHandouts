@@ -99,6 +99,8 @@ test('AC dropout: which comes first', () => {
   assert.deepEqual([at(0, 2).outcome, at(50, 2).outcome, at(32, 2).outcome], ['ride', 'declared', 'declared']);
   assert.deepEqual([at(8, 3).rideMs, at(8, 3).outcome, at(20, 3).outcome, at(50, 3).outcome], [10, 'ride', 'maybe', 'uv']); // M = 3：最慢 40 ms，超過 36 ms
   assert.deepEqual([at(50, 4).outcome, at(50, 3, 600).outcome], ['uv', 'declared']); // 600 W 時撐 48 ms
+  // 剛好 (M − 2) 個半週的瞬斷最多碰到 M − 1 次結算：M = 3 時 10 ms 一定不被宣告，12 ms 就不保證
+  assert.deepEqual([at(10, 3).outcome, at(12, 3).outcome, at(20, 4).outcome, at(2, 2).outcome], ['ride', 'maybe', 'ride', 'maybe']);
   near(at(100, 2).endV, 320, 1e-6);
 });
 test('fault pipeline: debounce delay, false alarms, first fault and report order', () => {
@@ -179,5 +181,9 @@ test('labs: default settings show the numbers used in the lesson text', () => {
   assert.match(text(pick('dseq-fault-pipeline', { n: 5 })), /5\.0 ms \| 4\.0 ms \| 3\.6 × 10 的 −4 次方 次 \| 116 天/);
   assert.match(text(pick('dseq-fmea', { action: 'detect' })), /= 108 \| 9 × 2 × 2 = 36 \| 66\.7%/);
   assert.equal(pick('dseq-powerup', { rOhm: 300, mode: 'fixed' }).status[0], 'bad');
+  // 固定等 300 ms：130 Ω 充到 292.7 V（過 292.5 V 的門檻），150 Ω 只到 281 V（沒過）
+  assert.deepEqual([130, 150].map((rOhm) => pick('dseq-powerup', { rOhm, mode: 'fixed' }).status[0]), ['idle', 'bad']);
+  assert.match(pick('dseq-ac-qualify', { m: 3, dropMs: 10 }).status[1], /一定不會被宣告/);
+  assert.match(pick('dseq-transition', { state: 'latched', cmd: 'off' }).status[1], /本來就關著/);
   assert.equal(pick('dseq-ac-qualify', { m: 4, dropMs: 50 }).status[0], 'bad');
 });

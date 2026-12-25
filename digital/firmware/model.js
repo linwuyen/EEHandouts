@@ -12,7 +12,7 @@ export function paramPass({ count, gapUs, updatesPerSec = 1, method = 'single', 
     windowUs, p, perHour: p * updatesPerSec * 3600, maskUs,
     delayPct: (maskUs / periodUs) * 100,
     overrun: maskUs + isrUs > periodUs,                                 // 延後加上執行時間超過一個週期
-    lostTrigger: maskUs > periodUs,                                     // 關閉期間來了兩次觸發，只記得一次
+    lostTrigger: maskUs > periodUs,                                     // 關閉期間可能來兩次觸發，只記得一次
   };
 }
 // 連續 n 次更新都沒被撞上的機率。

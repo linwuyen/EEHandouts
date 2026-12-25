@@ -129,7 +129,9 @@ export function npCurrent({ m, ipk, phiDeg, thetaDeg, zero = 0 }) {
 }
 /** 上下電容電壓隨時間的變化：平均中點電流造成漂移，三倍頻成分造成脈動。 */
 export function npWave({ vdc, inp, i3, f, cUp, cDn, t }) {
-  const shift = npDrift({ inp, cUp, cDn, dt: t }) + npRippleAmp({ i3, f, cUp, cDn }) * Math.sin(2 * Math.PI * 3 * f * t);
+  const raw = npDrift({ inp, cUp, cDn, dt: t }) + npRippleAmp({ i3, f, cUp, cDn }) * Math.sin(2 * Math.PI * 3 * f * t);
+  // 兩顆電容的電壓和固定在 vdc，任何一顆都不會低於 0 或高於 vdc：中點最多偏移半個直流電壓。
+  const shift = Math.max(-vdc / 2, Math.min(vdc / 2, raw));
   return { up: vdc / 2 + shift, down: vdc / 2 - shift };
 }
 

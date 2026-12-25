@@ -155,5 +155,9 @@ test('labs stay sound across their whole control range', () => {
   for (const [id, lab] of Object.entries(LABS)) if (lab) assert.deepEqual(sweepLab(lab), [], id);
   for (const id of FEATURED) assert.ok(LABS[id], 'featured lab exists: ' + id);
   assert.equal(FEATURED.length, 2);
+  // 斜率補償圖解：只有補償斜率真的等於下降斜率時，才能說「下一個週期就歸零」
+  const pcm = (d, k) => LABS['res-pcm'].compute({ d, k }).status[1];
+  assert.ok(pcm(0.6, 1).startsWith('補償斜率等於下降斜率'));
+  for (const [d, k] of [[0.1, 0.85], [0.1, 0.95], [0.3, 1.05]]) assert.ok(!pcm(d, k).startsWith('補償斜率等於下降斜率'), `d=${d}, k=${k}`);
   assert.deepEqual(Object.keys(LABS), Object.keys(exercises), 'labs and exercises list the same lessons in the same order');
 });

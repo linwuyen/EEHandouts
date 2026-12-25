@@ -23,6 +23,7 @@ const expected = {
 assert.deepEqual(SOURCES, Object.keys(expected).map(id => 'lower-' + id + '-data.js'));
 
 const seen = new Set(), totals = {lessons: 0, formulas: 0, labs: 0, exercises: 0}, lessonIds = new Set();
+let openTotal = 0;
 for (const [i, id] of Object.keys(expected).entries()) {
   const r = await checkChapterFiles({config: 'lower-data.js', data: 'lower-' + id + '-data.js', dir: 'lower/' + id, seen});
   const c = r.chapter;
@@ -33,12 +34,17 @@ for (const [i, id] of Object.keys(expected).entries()) {
   assert.deepEqual(Object.keys(r.LABS), expected[id], id + ' labs.js lists every lesson, in order');
   const {FEATURED} = await import('../lower/' + id + '/labs.js');
   assert.ok(Array.isArray(FEATURED) && FEATURED.length >= 1 && FEATURED.length <= 3 && FEATURED.every(k => r.LABS[k]), id + ' FEATURED names real labs');
-  for (const l of c.lessons) { assert.ok(!l.open, 'open questions are not used in this volume yet'); lessonIds.add(l.id); }
+  // Four open questions a chapter; their format is checked by checkChapter (tests/helpers/chapter-contract.mjs).
+  let open = 0;
+  for (const l of c.lessons) { open += l.open ? l.open.length : 0; lessonIds.add(l.id); }
+  assert.equal(open, 4, id + ' has four open questions');
+  openTotal += open;
   for (const k of Object.keys(totals)) totals[k] += r[k];
   assert.ok(existsSync('lower/tests/' + id + '.test.mjs'), id + ' has a model test file');
   assert.ok(read('lower/labs.js').includes(`lab: '${id}-lab'`), 'lower/labs.js mounts ' + id);
 }
 assert.equal(totals.lessons, 43, 'lesson count (update README when it changes)');
+assert.ok(read('README.md').includes(`下冊每章 4 題，共 ${openTotal} 題`), 'README documents the open questions');
 // Exercise ids share one storage key with the digital volume, so they must not collide with it.
 for (const f of ['measure', 'embedded', 'protect', 'loop', 'sync', 'sequence', 'firmware']) {
   const m = await import('../digital/' + f + '/exercises.js');
@@ -67,4 +73,4 @@ for (const asset of ['lower.html', 'lower-data.js', 'lower/labs.js', 'chapters/l
 assert.equal(D.pageCount, 0);
 assert.ok(!/#slide/.test(html), 'no handout page route');
 
-console.log(`PASS lower volume contracts: ${Object.keys(expected).length} chapters, ${totals.lessons} lessons, ${totals.formulas} formulas, ${totals.labs} labs, ${totals.exercises} exercises`);
+console.log(`PASS lower volume contracts: ${Object.keys(expected).length} chapters, ${totals.lessons} lessons, ${totals.formulas} formulas, ${totals.labs} labs, ${totals.exercises} exercises, ${openTotal} open questions`);
