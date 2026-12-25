@@ -80,7 +80,7 @@ try{
     assert.equal(await page.locator('#learn-nav [data-nav="review"] .nav-badge').textContent(),'2');
     await page.evaluate(()=>{location.hash='#progress'});
     await page.locator('#main-content h1').first().waitFor();
-    assert.match(await page.locator('#main-content').textContent(),/全部 553 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 581 張卡/);
     assert.deepEqual(errors,[]);
     await page.evaluate(()=>localStorage.removeItem('ee.done.learn'));
     await page.close();
@@ -185,7 +185,7 @@ try{
     assert.equal(await loadedPages(page,'EE_UPPER_PAGE_GUIDES'),104);
     await page.evaluate(()=>{location.hash='#progress'});
     await page.locator('#main-content h1').first().waitFor();
-    assert.match(await page.locator('#main-content').textContent(),/全部 553 張卡/);
+    assert.match(await page.locator('#main-content').textContent(),/全部 581 張卡/);
     assert.deepEqual(errors,[]);
     await page.close();
   });

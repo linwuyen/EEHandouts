@@ -75,4 +75,18 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
     assert.ok(longest.length<=total/3,name+' correct choice is the longest too often: '+longest.join(', '));
   }
   console.log('PASS choice wording does not single out the answer');
+  // Open questions in the upper and middle volumes: four a chapter, in the format every volume uses.
+  const {checkOpen}=await import('./helpers/chapter-contract.mjs');
+  for(const [name,course] of [['upper',upper],['middle',middle]]){
+    let total=0;
+    for(const c of course.chapters){
+      let n=0;
+      for(const l of c.lessons)if(l.open!==undefined){n+=checkOpen(l);assert.ok(l.open.length<=2,l.id+' has at most two open questions')}
+      assert.equal(n,4,name+' '+c.id+' has four open questions');
+      total+=n;
+    }
+    assert.equal(total,28,name+' open question count (update README when it changes)');
+  }
+  assert.ok(readme.includes('上冊與中冊每章 4 題，各 28 題'),'README documents the upper and middle open questions');
+  console.log('PASS upper and middle open questions: 28 each');
 }

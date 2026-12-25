@@ -143,6 +143,32 @@ try{
     assert.equal(await page.locator('.sheet-table tbody tr').count(),6);
   });
 
+  await run('上冊與中冊的開放題：寫下答案、對照要點、自評後排入複習',async()=>{
+    for(const [file,key] of [['index.html','ee.done.learn'],['middle.html','ee.middle.done.learn']]){
+      await go(page,file+'#home');
+      const before=await page.evaluate(k=>localStorage.getItem(k),key);
+      const l=await page.evaluate(()=>{for(const c of window.EE_DATA.chapters)for(const x of c.lessons)if(x.open)return {c:c.id,id:x.id,n:x.open.length,first:x.open[0].id};return null});
+      assert.ok(l,file+' has open questions');
+      assert.equal(await page.evaluate(()=>window.EE_DATA.chapters.reduce((n,c)=>n+c.lessons.reduce((m,x)=>m+(x.open?x.open.length:0),0),0)),28,file+' open question count');
+      await go(page,`${file}#lesson/${l.c}/${l.id}`);
+      const items=page.locator('#lesson-open .open-item');
+      assert.equal(await items.count(),l.n,file+' lesson shows its open questions');
+      const first=items.first();
+      assert.equal(await first.locator('.open-result').isHidden(),true,'answer hidden before writing');
+      await first.locator('textarea').fill('我的答案');
+      await first.locator('[data-action="open-reveal"]').click();
+      await first.locator('.open-result').waitFor();
+      assert.ok((await first.locator('.open-result .open-keys li').count())>=3,'key points listed');
+      await first.locator('.open-result .grade-hard').click();
+      const stored=await page.evaluate(k=>JSON.parse(localStorage.getItem(k)||'{}').cards||{},key);
+      assert.ok(stored[`open:${l.id}:${l.first}`],file+' self-grade scheduled the open card');
+      await noOverflow(page,file+' open questions');
+      // Leave the stored progress as the following cases expect it.
+      await page.evaluate(([k,v])=>{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)},[key,before]);
+    }
+    assert.deepEqual(errors,[]);
+  });
+
   await run('手機 390px：路徑、複習、速查卡、混合測驗不橫向溢位',async()=>{
     const m=await browser.newPage({viewport:{width:390,height:844}});
     for(const r of ['index.html#path','index.html#review','index.html#sheet/all','index.html#mixed','index.html#chapter/ac','middle.html#path']){
