@@ -758,8 +758,13 @@
   }
   // Prediction is a one-shot experiment. Any observation of manipulated
   // values before predicting is exploration and must never earn a prediction grade.
-  function mount(chapter,lesson,host) {
+  // opts.explore: the lesson opens with its own scenario question, so the lab starts unlocked
+  // (state OPEN: chart and cursor live, built-in prediction step not shown). The first change
+  // the learner makes moves it to EXPLORING, which is what unlocks the one-sentence explanation.
+  function mount(chapter,lesson,host,opts) {
     if(!host)return;
+    var open=!!(opts&&opts.explore),openNote='可以直接調整參數、拖動時間游標，看數值和波形怎麼跟著變。';
+    if(open)host.dataset.openExplore='true';else delete host.dataset.openExplore;
     var entry=C[lesson.id];
     if(!entry||!M[entry[0]]) {
       host.textContent='本節互動模型尚未設定，請勿以其他章節模型替代。';
@@ -783,7 +788,7 @@
     var initialResult=spec.compute(v),initialView=viewAt(initialResult,gradeCursor);
     var baseline=initialView.metrics[metricIndex].value;
     var target=comparisonTarget(lesson.id,first),targetDirection=target>initial[focus]?'增加':'降低';
-    var guess=null,phase='READY',exploreReason='',cursor=gradeCursor;
+    var guess=null,phase=open?'OPEN':'READY',exploreReason=open?openNote:'',cursor=gradeCursor;
     function scorable(r) {
       return r&&viewAt(r,gradeCursor).metrics&&viewAt(r,gradeCursor).metrics[metricIndex]&&
         Number.isFinite(viewAt(r,gradeCursor).metrics[metricIndex].value)&&
@@ -807,7 +812,8 @@
       '<input type="range" min="0" max="100" step="1" value="25" data-time aria-label="波形時間游標"></label></div>'+
       '<p class="interactive-stage" aria-live="polite"></p><p class="interactive-note"></p><p class="interactive-warning" role="status" hidden></p>'+
       '<p class="interactive-assumptions"><strong>模型條件：</strong>'+esc(spec.assumption)+'</p>'+
-      '<button type="button" class="btn btn-muted interactive-reset">重設實驗與預測</button>';
+      '<button type="button" class="btn btn-muted interactive-reset">重設實驗與預測</button>'+
+      (open?' <button type="button" class="btn btn-muted" data-classic>再考自己一題：先預測再驗證</button>':'');
     var prediction=host.querySelector('.interactive-feedback');
     function isolated() {
       return knobs.every(function(k){return k.key===focus||Math.abs(v[k.key]-initial[k.key])<=1e-9;});
@@ -823,7 +829,7 @@
         var key=node.getAttribute('data-knob-value'),k=knobs.find(function(x){return x.key===key;});
         node.textContent=fmt(v[key])+' '+k.unit;
       });
-      var reveal=phase==='REVIEWED'||phase==='EXPLORING';
+      var reveal=phase==='REVIEWED'||phase==='EXPLORING'||phase==='OPEN';
       host.querySelector('.interactive-chart').innerHTML=reveal?
         (r.series?waveChart(r.series,cursor):sweepChart(spec,v,focus,view.metrics[metricIndex].value,metricIndex)):
         '<p class="interactive-chart-placeholder">波形／曲線將在驗證後揭曉；直接調參數將轉為自由探索。</p>';
@@ -854,7 +860,7 @@
           '初始工況已超出模型適用範圍；請選擇自由探索，不可評分。';
       }else if(phase==='PREDICTED') {
         prediction.textContent='預測已記錄；請按「套用指定變更並驗證」。結果在驗證前不顯示。';
-      }else if(phase==='EXPLORING') {
+      }else if(phase==='EXPLORING'||phase==='OPEN') {
         prediction.textContent=exploreReason||'自由探索中：不計入事前預測，重設後才能重新作答。';
       }else if(phase==='REVIEWED') {
         var selected=viewAt(r,gradeCursor).metrics[metricIndex].value;
@@ -879,6 +885,7 @@
         v[key]=next;
         if(phase==='PREDICTED'&&key===focus&&
            Math.abs(v[focus]-target)<=1e-9&&isolated())phase='REVIEWED';
+        else if(phase==='OPEN')phase='EXPLORING';
         else if(phase!=='EXPLORING'){
           exploreReason=key!==focus&&phase==='PREDICTED'?
             '已同時變更其他參數，無法比較單一變數；請重設後重新預測。':
@@ -912,17 +919,24 @@
       }
     });
     host.querySelector('[data-time]').addEventListener('input',function(ev){
+      if(phase==='OPEN')phase='EXPLORING';
       if(phase!=='REVIEWED'&&phase!=='EXPLORING')return;
       cursor=Number(ev.target.value)/100;
       host.querySelector('[data-cursor-value]').textContent=Math.round(cursor*100)+'%';
       refresh();
+    });
+    // Leaves the open mode for the classic predict-then-verify flow on the same lab.
+    if(open)host.querySelector('[data-classic]').addEventListener('click',function(ev){
+      open=false;delete host.dataset.openExplore;ev.currentTarget.remove();
+      host.querySelector('.interactive-reset').click();
+      host.querySelector('.interactive-prediction').scrollIntoView({block:'nearest'});
     });
     host.querySelector('.interactive-reset').addEventListener('click',function(){
       knobs.forEach(function(k){
         v[k.key]=initial[k.key];
         host.querySelector('[data-knob="'+k.key+'"]').value=String(initial[k.key]);
       });
-      phase='READY';guess=null;cursor=.25;exploreReason='';
+      phase=open?'OPEN':'READY';guess=null;cursor=.25;exploreReason=open?openNote:'';
       host.querySelector('[data-time]').value='25';
       host.querySelector('[data-cursor-value]').textContent='25%';
       refresh();

@@ -140,3 +140,18 @@ a.adder-row:hover{border-color:var(--accent)}
 .open-mine p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .open-keys ul{margin:6px 0 0;padding-left:1.3em;line-height:1.8}
 .open-result .review-answer p,.review-open .review-answer p{margin:6px 0 0;white-space:pre-line}
+/* 先動手再讀：情境題開場 */
+.hook-block{border:2px solid var(--accent);background:var(--accent-soft)}
+.hook-kicker{margin:0 0 6px;font-size:calc(12px*var(--fs));font-weight:800;letter-spacing:.12em;color:var(--accent)}
+.hook-scene{margin:0 0 10px;line-height:1.85}
+.hook-ask{margin:0 0 14px;font-size:calc(19px*var(--fs));font-weight:800;line-height:1.5}
+.hook-note{margin:12px 0 0;font-size:calc(13px*var(--fs))}
+.hook-after{margin-top:14px;padding:14px 16px;border-radius:10px;background:var(--paper);border:1px solid var(--line)}
+.hook-after p{margin:6px 0 0;line-height:1.8}
+.hook-try{padding-top:8px;border-top:1px dashed var(--line)}
+.hook-answer{font-weight:700}
+.hook-next{display:block;margin:22px 0 0;padding:16px 18px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);color:var(--text);text-decoration:none}
+.hook-next span{display:block;font-size:calc(12px*var(--fs));font-weight:800;color:var(--accent);margin-bottom:4px}
+.hook-next strong{line-height:1.6}
+.hook-next:hover,.hook-next:focus-visible{border-color:var(--accent)}
+[data-open-explore] .interactive-prediction,[data-open-explore] .interactive-head>p{display:none}

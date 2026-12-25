@@ -88,5 +88,28 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
     assert.equal(total,28,name+' open question count (update README when it changes)');
   }
   assert.ok(readme.includes('上冊與中冊每章 4 題，各 28 題'),'README documents the upper and middle open questions');
-  console.log('PASS upper and middle open questions: 28 each');
+  // Scenario-first lessons: a lesson with `hook` opens with a situation and a guess before the lab.
+  // A chapter is either fully converted or not at all, so the "next question" chain has no gaps.
+  const HOOK_FIELDS=['teaser','scene','ask','choices','correct','after','try'];
+  let hooks=0;
+  for(const [name,course] of [['upper',upper],['middle',middle]]){
+    for(const c of course.chapters){
+      const withHook=c.lessons.filter(l=>l.hook!==undefined);
+      assert.ok(withHook.length===0||withHook.length===c.lessons.length,name+' '+c.id+' is partly converted to scenario-first lessons');
+      for(const l of withHook){
+        const h=l.hook;hooks++;
+        assert.deepEqual(Object.keys(h),HOOK_FIELDS,l.id+' hook fields');
+        for(const k of ['teaser','scene','ask','after','try'])assert.ok(typeof h[k]==='string'&&h[k].trim().length>=8,l.id+' hook.'+k);
+        assert.ok(/[？?]$/.test(h.teaser)&&/[？?]$/.test(h.ask),l.id+' hook teaser and ask are questions');
+        assert.ok(h.teaser.length<=34,l.id+' hook teaser fits two lines on a phone');
+        assert.ok(h.scene.length<=110,l.id+' hook scene stays short enough to keep the choices on the first screen');
+        assert.ok(Array.isArray(h.choices)&&h.choices.length===3&&new Set(h.choices).size===3,l.id+' hook has three distinct choices');
+        assert.ok(Number.isInteger(h.correct)&&h.correct>=0&&h.correct<3,l.id+' hook correct index');
+        assert.ok(!/講義|投影片|P\.\s*\d/.test(JSON.stringify(h)),l.id+' hook does not refer to the handout');
+      }
+    }
+  }
+  assert.equal(hooks,6,'scenario-first lesson count (update README when it changes)');
+  assert.ok(readme.includes('先動手再讀'),'README documents the scenario-first lessons');
+  console.log('PASS upper and middle open questions: 28 each; scenario-first lessons: '+hooks);
 }

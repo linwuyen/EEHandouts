@@ -52,7 +52,8 @@ try{
   await run('一句話解釋在預測／探索後才開放，儲存後重新整理仍在',async()=>{
     await go(page,'index.html#lesson/ac/power');
     assert.equal(await page.locator('#lesson-explain').getAttribute('data-locked'),'true');
-    await page.locator('[data-explore]').click();
+    // This chapter is scenario-first: the lab is open from the start, and the first change unlocks the box.
+    await page.locator('#lesson-interactive [data-knob="i"]').evaluate(el=>{el.value='-2';el.dispatchEvent(new Event('input',{bubbles:true}))});
     await page.waitForFunction(()=>document.querySelector('#lesson-explain').dataset.locked==='false');
     await page.fill('#explain-text','因為被動符號約定下 p<0 代表送出能量，所以負功率不是儀表錯誤。');
     await page.locator('[data-action="save-explain"]').click();
@@ -167,6 +168,65 @@ try{
       await page.evaluate(([k,v])=>{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)},[key,before]);
     }
     assert.deepEqual(errors,[]);
+  });
+
+  await run('先動手再讀：情境題在第一個畫面，猜完直接做實驗，解釋在後面',async()=>{
+    const phone=await browser.newContext({viewport:{width:390,height:844}});
+    const pp=await phone.newPage();const perr=[];pp.on('pageerror',err=>perr.push(err.message));
+    try{
+      // Every scenario-first lesson has a lab to verify with, and the chapter list shows its question.
+      await go(pp,'index.html#chapter/ac');
+      const hooked=await pp.evaluate(()=>window.EE_DATA.chapters.flatMap(c=>c.lessons.filter(l=>l.hook).map(l=>({c:c.id,id:l.id,teaser:l.hook.teaser,lab:!!window.EE_INTERACTIVE.catalog[l.id]}))));
+      assert.equal(hooked.length,6);assert.ok(hooked.every(h=>h.lab),'each scenario-first lesson has a lab');
+      assert.match(await pp.locator('.lesson-row').first().textContent(),new RegExp(hooked[0].teaser.slice(0,8)));
+      await go(pp,'index.html#lesson/ac/rms');
+      const pos=await pp.evaluate(()=>{const y=s=>document.querySelector(s).getBoundingClientRect().top+scrollY;
+        const why=[...document.querySelectorAll('.reading-block h2')].find(h=>h.textContent==='原來是這樣');
+        return {choice:y('#lesson-hook .quiz-choice'),lastChoice:[...document.querySelectorAll('#lesson-hook .quiz-choice')].pop().getBoundingClientRect().bottom+scrollY,lab:y('#lesson-interactive'),why:why.getBoundingClientRect().top+scrollY,vh:innerHeight,old:[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象')}});
+      assert.ok(pos.lastChoice<pos.vh,'all three choices are on the first screen');
+      assert.ok(pos.choice<pos.lab&&pos.lab<pos.why,'order is question, lab, explanation');
+      assert.equal(pos.old,false);
+      // The answer-first lead is not shown above the question.
+      const lead=await pp.evaluate(()=>window.EE_DATA.chapters[0].lessons.find(l=>l.id==='rms').lead);
+      assert.ok(!(await pp.locator('.lesson-header').textContent()).includes(lead));
+      // The lab is usable straight away: chart shown, no prediction gate, explanation box unlocked.
+      assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'OPEN');
+      assert.equal(await pp.locator('#lesson-interactive .interactive-chart-placeholder').count(),0);
+      assert.equal(await pp.locator('#lesson-interactive .interactive-prediction').isHidden(),true);
+      assert.equal(await pp.locator('#lesson-explain').getAttribute('data-locked'),'true','the explanation box waits until the learner has tried something');
+      // Guess, then the answer and what to try appear; a second tap changes nothing.
+      assert.equal(await pp.locator('.hook-after').count(),0);
+      await pp.locator('#lesson-hook .quiz-choice').first().click();
+      await pp.locator('.hook-after').waitFor();
+      assert.match(await pp.locator('.hook-try').textContent(),/動手驗證/);
+      assert.equal(await pp.locator('#lesson-hook .quiz-choice:disabled').count(),3);
+      assert.equal(await pp.locator('#lesson-hook .quiz-choice.correct').count(),1);
+      // The lab was not rebuilt by the guess, and still responds.
+      const rmsBefore=await pp.locator('#lesson-interactive .interactive-metric strong').first().textContent();
+      await pp.locator('#lesson-interactive [data-knob="vp"]').evaluate(el=>{el.value='160';el.dispatchEvent(new Event('input',{bubbles:true}))});
+      const rmsAfter=await pp.locator('#lesson-interactive .interactive-metric strong').first().textContent();
+      assert.notEqual(rmsBefore,rmsAfter);assert.match(rmsAfter,/113\.1/);
+      assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'EXPLORING');
+      await pp.waitForFunction(()=>document.querySelector('#lesson-explain').dataset.locked==='false');
+      await pp.locator('#lesson-interactive .interactive-reset').click();
+      assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'OPEN');
+      assert.equal(await pp.locator('#lesson-interactive .interactive-chart-placeholder').count(),0);
+      // The next lesson's question closes the page and leads on.
+      const next=pp.locator('.hook-next');
+      assert.match(await next.textContent(),new RegExp(hooked[2].teaser.slice(0,8)));
+      await noOverflow(pp,'scenario-first lesson');
+      await next.click();
+      await pp.waitForFunction(t=>location.hash==='#lesson/ac/pqs'&&document.querySelector('.lesson-lead').textContent===t,hooked[2].teaser);
+      assert.equal(await pp.locator('.hook-after').count(),0,'a new lesson starts unanswered');
+      // The last lesson of the chapter has no teaser; a lesson outside the pilot keeps the old layout.
+      await go(pp,'index.html#lesson/ac/thd');assert.equal(await pp.locator('.hook-next').count(),0);
+      await go(pp,'index.html#lesson/magnetics/reluctance');
+      assert.equal(await pp.locator('#lesson-hook').count(),0);
+      assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'READY');
+      assert.equal(await pp.locator('#lesson-interactive .interactive-prediction').isVisible(),true);
+      assert.ok(await pp.evaluate(()=>[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象')));
+      assert.deepEqual(perr,[]);
+    }finally{await phone.close()}
   });
 
   await run('手機 390px：路徑、複習、速查卡、混合測驗不橫向溢位',async()=>{
