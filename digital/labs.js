@@ -14,16 +14,25 @@ import { threePoint, sineMetrics } from './measure/math.js';
 import { fmt } from './measure/viz-util.js';
 import { EMBEDDED, packetLab, bufferLab } from './embedded/labs.js';
 import { PROTECT, faultLab, rampLab } from './protect/labs.js';
+import { createChapters, markExploring } from './shared/chapters.js';
+import * as loop from './loop/labs.js';
+import * as sync from './sync/labs.js';
+import * as sequence from './sequence/labs.js';
+import * as firmware from './firmware/labs.js';
+import { exercises as loopExercises } from './loop/exercises.js';
+import { exercises as syncExercises } from './sync/exercises.js';
+import { exercises as sequenceExercises } from './sequence/exercises.js';
+import { exercises as firmwareExercises } from './firmware/exercises.js';
+
+// CH05 到 CH08：圖解由宣告產生（shared/param-lab.js），每節下方接練習題。
+const PARAM = createChapters([
+  { lab: 'loop-lab', ...loop, exercises: loopExercises },
+  { lab: 'sync-lab', ...sync, exercises: syncExercises },
+  { lab: 'seq-lab', ...sequence, exercises: sequenceExercises },
+  { lab: 'fw-lab', ...firmware, exercises: firmwareExercises },
+]);
 
 const CAL_POINTS = { rNeg: -10000, r0: 0, rPos: 10000, yNeg: -100, y0: 0, yPos: 102 };
-
-// Unlock the lesson's "一句話解釋" box (learning-views.js watches this attribute)
-// once the reader has actually operated the model.
-function markExploring(host) {
-  const on = () => { if (host.dataset.learningState !== 'EXPLORING') host.dataset.learningState = 'EXPLORING'; };
-  host.addEventListener('input', on);
-  host.addEventListener('click', (e) => { if (e.target.closest('button,input,select,svg')) on(); });
-}
 
 function mountPi(host) {
   const card = document.createElement('div');
@@ -131,12 +140,13 @@ function mountMeasure(lessonId, host) {
 }
 
 window.EE_INTERACTIVE = {
-  has: (id) => Object.hasOwn(CONTROL, id) || Object.hasOwn(MEASURE, id),
+  has: (id) => Object.hasOwn(CONTROL, id) || Object.hasOwn(MEASURE, id) || PARAM.has(id),
   mount(chapter, lesson, host) {
     if (!host) return;
     host.innerHTML = '';
     if (CONTROL[lesson.id]) CONTROL[lesson.id](host);
     else if (Object.hasOwn(MEASURE, lesson.id)) mountMeasure(lesson.id, host);
+    else if (PARAM.has(lesson.id)) PARAM.mountLesson(lesson.id, host);
     else return;
     markExploring(host);
   },
@@ -145,7 +155,9 @@ window.EE_INTERACTIVE = {
 window.EE_LABS = {
   mount(id, el) {
     if (!el) return;
-    if (id === 'pi-loop') {
+    if (PARAM.hasLab(id)) {
+      PARAM.mountLab(id, el);
+    } else if (id === 'pi-loop') {
       el.innerHTML = '';
       mountPi(el);
     } else if (id === 'measure-lab') {

@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join, normalize} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {CLANG_FILES} from '../scripts/prepare-clang.mjs';
+import {sourceFiles} from '../scripts/build-chapters.mjs';
 
 const sri = f => createHash('sha384').update(readFileSync(f)).digest('base64');
 assert.equal(sri('vendor/katex/katex.min.js'), 'a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE', 'KaTeX 0.19.1 JS');
@@ -35,6 +36,7 @@ try {
   const files = readdirSync(site, {recursive: true}).map(f => f.replaceAll('\\', '/')).filter(f => statSync(join(site, f)).isFile());
   const has = new Set(files);
   assert.ok(has.has('release-sha.txt'), 'deployment check needs the stamped SHA');
+  for (const f of sourceFiles()) assert.ok(!has.has(f), f + ' is served by chapter from chapters/, not whole');
   assert.deepEqual(files.filter(f => /(^|\/)(tests|docs|scripts|node_modules|\.git[^/]*)\/|\.md$|package(-lock)?\.json$|\.test\.mjs$/.test(f)), [], 'development files stay out');
 
   // Every local file named by a page, stylesheet or static import is in the package.
@@ -44,7 +46,7 @@ try {
     const text = /\.(html|css|js)$/.test(f) ? readFileSync(join(site, f), 'utf8') : '';
     const refs = f.endsWith('.html') ? [...text.matchAll(/<(?:script|link|img|a)\b[^>]*?\b(?:src|href)=["']([^"']+)["']/g)]
       : f.endsWith('.css') && !f.startsWith('vendor/') ? [...text.matchAll(/url\(["']?([^"')]+)["']?\)/g)]
-      : f.startsWith('digital/') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm)]
+      : f.startsWith('digital/') || f.startsWith('lower/') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm), ...text.matchAll(/^export[^'"]*from\s*['"](\.[^'"]+)['"]/gm)]
       // The game also loads workers, its header and the compiler through new URL() and import().
       : f.startsWith('game/') && !f.startsWith('game/vendor/') && f.endsWith('.js') ? [...text.matchAll(/^import[^'"]*['"](\.[^'"]+)['"]/gm), ...text.matchAll(/\b(?:import|new URL)\(\s*['"](\.[^'"]+)['"]/g)] : [];
     for (const [, ref] of refs) {
