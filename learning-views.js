@@ -32,13 +32,14 @@
     ['SPI 正式評量', 'workbench/spi-assessment.html'],
     ['V8 正式評量', 'workbench/v8-assessment.html'],
     ['實驗紀錄與備份', 'workbench/records.html'],
+    ['下冊（PFC、變流器、多階、太陽能與諧振）', 'lower.html'],
     ['數位控制與量測（PI、Bode、量測鏈與韌體實作）', 'digital.html'],
     ['電源韌體全圖（開機到保護，每一刻誰在做什麼）', 'power-firmware-map.html']
   ];
 
   function create(ctx) {
     var D = ctx.D, e = ctx.e, flat = ctx.flat;
-    var isMiddle = D.volume === 'middle', isDigital = D.volume === 'digital';
+    var isMiddle = D.volume === 'middle', isDigital = D.volume === 'digital', isLower = D.volume === 'lower';
     var store = L.createStore(ctx.storage, ctx.progressKey + '.learn', ctx.onSave);
     // ctx.guides and ctx.cardGuides may be functions: page guides arrive one chapter at a time (guide-loader.js).
     function live(v) { return typeof v === 'function' ? v() : v; }
@@ -265,18 +266,22 @@
         var ids = chapterCardIds('sec-' + s[0]);
         return '<a class="adder-row" href="#slide/' + s[0] + '"><div><strong>P.' + s[0] + '–' + s[1] + '　' + e(s[2]) + '</strong><small>' + ids.length + ' 張讀圖卡 · 掌握 ' + pctText(L.mastery(ids, store.records())) + '</small></div><span>→</span></a>';
       }).join('');
-      var volumes = isDigital ?
+      var volumes = isLower ?
+        '<a class="adder-row" href="./index.html#path"><div><strong>← 上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>功率因數、THD、三相與整流是 PFC 與變流器的起點</small></div><span>→</span></a>' +
+        '<a class="adder-row" href="./middle.html#path"><div><strong>← 中冊 DC-DC R2</strong><small>Boost、H-Bridge PWM、隔離式全橋與磁芯，是 PFC、變流器與諧振轉換器的前提</small></div><span>→</span></a>' :
+        isDigital ?
         '<a class="adder-row" href="./index.html#path"><div><strong>上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>功率、RMS、OP 與 ADC 是量測鏈與控制迴路的基礎</small></div><span>→</span></a>' +
         '<a class="adder-row" href="./middle.html#path"><div><strong>中冊 DC-DC R2</strong><small>Buck 控制迴路、補償與 PWM 控制器</small></div><span>→</span></a>' :
         isMiddle ?
-        '<a class="adder-row" href="./index.html#path"><div><strong>← 上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>中冊的 DC-DC 以上冊的功率、磁路與開關觀念為前提</small></div><span>→</span></a>' :
+        '<a class="adder-row" href="./index.html#path"><div><strong>← 上冊：交流、磁性、半導體、整流、OP/ADC</strong><small>中冊的 DC-DC 以上冊的功率、磁路與開關觀念為前提</small></div><span>→</span></a>' +
+        '<a class="adder-row" href="./lower.html#path"><div><strong>下一冊：下冊 PFC、變流器與諧振</strong><small>功因修正、單相與三相變流器、多階、太陽能、相移全橋與 LLC</small></div><span>→</span></a>' :
         '<a class="adder-row" href="./middle.html#path"><div><strong>下一冊：中冊 DC-DC R2</strong><small>Buck、Boost、Flyback、Forward、橋式與磁芯，含 R2 驅動、保護與控制</small></div><span>→</span></a>';
       var adv = ADVANCED.map(function (x) { return '<a class="adder-row" href="' + e(x[1]) + '"><div><strong>' + e(x[0]) + '</strong></div><span>→</span></a>'; }).join('');
-      return '<div class="path-shell"><div class="page-header"><div class="eyebrow">LEARNING PATH</div><h1>學習路徑</h1><p>建議順序：上冊 → 中冊 → 進階實驗室與 workbench 正式評量。每章走同一個迴路：<strong>前測 → 導讀 → 實驗＋一句話解釋 → 評量 → 間隔複習</strong>。</p>' +
+      return '<div class="path-shell"><div class="page-header"><div class="eyebrow">LEARNING PATH</div><h1>學習路徑</h1><p>建議順序：上冊 → 中冊 → 下冊 → 進階實驗室與 workbench 正式評量。每章走同一個迴路：<strong>前測 → 導讀 → 實驗＋一句話解釋 → 評量 → 間隔複習</strong>。</p>' +
         '<a class="hero-cta" href="' + e(ns.url) + '">下一步：' + e(ns.label) + ' →</a></div>' +
         '<section class="path-list">' + rows + '</section>' +
         (sections ? '<section class="reading-block"><h2>R2 逐頁導讀段落</h2><div class="adder-list">' + sections + '</div></section>' : '') +
-        '<section class="reading-block"><h2>' + (isDigital ? '其他分冊' : isMiddle ? '前後冊' : '完成上冊之後') + '</h2><div class="adder-list">' + volumes + '</div></section>' +
+        '<section class="reading-block"><h2>' + (isDigital ? '其他分冊' : isLower ? '先修分冊' : isMiddle ? '前後冊' : '完成上冊之後') + '</h2><div class="adder-list">' + volumes + '</div></section>' +
         '<section class="reading-block"><h2>進階與正式評量</h2><p class="muted">workbench 的正式評量有自己的到期複習與遷移題，紀錄保存在同一台瀏覽器。</p><div class="adder-list">' + adv + '</div></section></div>';
     }
 

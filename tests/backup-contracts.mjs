@@ -90,7 +90,7 @@ const json=(s,k)=>JSON.parse(s.getItem(k));
   assert.equal(junk.length,3);assert.ok(junk.every(r=>r.write===null));
 }
 // Every storage key declared by a volume or trainer is part of the backup.
-for(const [file,re] of [['middle-data.js',/progressKey"?: "([^"]+)"/],['digital-data.js',/progressKey: '([^']+)'/],['digital/measure/practice.js',/STORE_KEY = '([^']+)'/],
+for(const [file,re] of [['middle-data.js',/progressKey"?: "([^"]+)"/],['digital-data.js',/progressKey: '([^']+)'/],['lower-data.js',/progressKey: '([^']+)'/],['digital/shared/practice.js',/STORE_KEY = '([^']+)'/],
   ['workbench/assets/learning/learning-evidence.js',/const KEY = "([^"]+)"/],['workbench/assets/learning/core-flow-v1.js',/STORAGE_KEY = "([^"]+)"/],['workbench/12_opamp_slew_rate/assets/opamp-dc-trainer.js',/STORAGE_KEY="([^"]+)"/]]){
   const key=readFileSync(file,'utf8').match(re)[1];assert.ok(B.describe(key),key+' is backed up');
 }

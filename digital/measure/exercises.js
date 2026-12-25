@@ -200,26 +200,5 @@ export const exercises = {
   ],
 };
 
-/** 接受全形數字、Unicode 負號、千分位逗號與單位文字。無法解析時回傳 null。 */
-export function parseNumber(input) {
-  const text = String(input ?? '')
-    .replace(/[０-９．－＋]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
-    .replace(/[−–—]/g, '-')
-    .replace(/[,\s]/g, '')
-    .replace(/[a-zA-Zµ°Ω%]+$/u, '');
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(text)) return null;
-  const value = Number(text);
-  return Number.isFinite(value) ? value : null;
-}
-
-/** 回傳 'correct' | 'wrong' | 'invalid'。 */
-export function checkAnswer(exercise, input) {
-  if (exercise.type === 'choice') {
-    const option = exercise.options[Number(input)];
-    if (!option) return 'invalid';
-    return option.correct ? 'correct' : 'wrong';
-  }
-  const value = parseNumber(input);
-  if (value === null) return 'invalid';
-  return Math.abs(value - exercise.answer) <= exercise.tolerance ? 'correct' : 'wrong';
-}
+// 判分函式在 ../shared/answers.js（與下冊共用）；這裡照原名轉出。
+export { parseNumber, checkAnswer } from '../shared/answers.js';
