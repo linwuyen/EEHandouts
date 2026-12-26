@@ -113,5 +113,22 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
   assert.equal(hooks,192,'scenario-first lesson count (update README when it changes)');
   for(const [name,course] of volumes)assert.ok(course.chapters.every(c=>c.lessons.every(l=>l.hook)),'every '+name+'-volume lesson is scenario-first');
   assert.ok(readme.includes('先動手再讀'),'README documents the scenario-first lessons');
+  // Storyline: every chapter of every volume is one station with a problem and a result, and nothing else is listed.
+  const sandbox={};runInNewContext(readFileSync('storyline.js','utf8'),{window:sandbox});
+  const story={EE_STORY:JSON.parse(JSON.stringify(sandbox.EE_STORY))}; // plain objects of this realm, so deepEqual compares values
+  let stations=0;
+  for(const [name,course] of volumes){
+    const s=story.EE_STORY[name];
+    assert.ok(s&&s.title&&s.goal&&s.done,name+' storyline has title, goal and ending');
+    assert.equal(Object.keys(s.chapters).join(','),Array.from(course.chapters,c=>c.id).join(','),name+' storyline lists exactly the chapters, in order');
+    for(const [id,st] of Object.entries(s.chapters)){
+      stations++;
+      assert.deepEqual(Object.keys(st),['problem','build'],id+' station fields');
+      for(const k of ['problem','build'])assert.ok(st[k].length>=8&&st[k].length<=40&&/[。？]$/.test(st[k]),id+' station '+k+' is one short sentence');
+    }
+    assert.ok(s.next===null||(/^\.\/[a-z]+\.html$/.test(s.next.href)&&s.next.label),name+' storyline next volume');
+  }
+  assert.equal(stations,28,'storyline station count (update README when it changes)');
+  assert.ok(readme.includes('故事線'),'README documents the storyline');
   console.log('PASS upper and middle open questions: 28 each; scenario-first lessons in four volumes: '+hooks);
 }

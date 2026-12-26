@@ -221,6 +221,30 @@
       return '<a class="panel volume-panel" href="./'+v[0]+'"><strong>'+v[1]+'　'+e(v[2])+'</strong><span>'+e(v[3])+'</span></a>';
     }).join('')+'</div>';
   }
+  // 故事線：四冊是同一台電源的四段工程，每章一站（storyline.js）。找不到這一冊的故事就不顯示。
+  var STORY=(function(){var S=window.EE_STORY||{};for(var k in S){if(S[k].chapters&&S[k].chapters[D.chapters[0].id])return S[k]}return null})();
+  function station(c){return STORY&&STORY.chapters[c.id]||null}
+  function stationIndex(c){return D.chapters.indexOf(c)}
+  function storyStrip(){
+    if(!STORY)return '';
+    var cur=D.chapters.find(function(c){return chapterDone(c)<c.lessons.length})||null;
+    var rows=D.chapters.map(function(c,i){var s=station(c);if(!s)return '';var done=chapterDone(c)===c.lessons.length,now=c===cur;
+      return '<li class="story-row'+(done?' done':'')+(now?' now':'')+'"><a href="'+chapterPath(c)+'"><span class="story-n">'+(done?'✓':i+1)+'</span><span class="story-text"><strong>'+e(c.short)+(now?'<em>你在這裡</em>':'')+'</strong><span>'+e(now?s.problem:s.build)+'</span></span></a></li>'}).join('');
+    var end=cur?'':'<p class="story-done"><strong>這一段完成。</strong>'+e(STORY.done)+(STORY.next?' <a class="text-link" href="'+e(STORY.next.href)+'">'+e(STORY.next.label)+' →</a>':'')+'</p>';
+    return '<section class="panel story-panel" id="storyline"><div class="story-kicker">故事線</div><h2>'+e(STORY.title)+'</h2><p class="story-goal">'+e(STORY.goal)+'</p><ol class="story-list">'+rows+'</ol>'+end+'</section>';
+  }
+  function stationCard(c){
+    var s=station(c);if(!s)return '';var i=stationIndex(c);
+    return '<section class="panel story-card"><div class="story-kicker">故事線 · 第 '+(i+1)+' 站，共 '+D.chapters.length+' 站</div><p class="story-problem"><span>走到這裡的問題</span>'+e(s.problem)+'</p><p class="story-build"><span>這一站做完，你會</span>'+e(s.build)+'</p></section>';
+  }
+  // 每章最後一節的結尾：這一站做完了什麼，下一站要面對什麼。
+  function stationEnd(c,l){
+    var s=station(c);if(!s||c.lessons[c.lessons.length-1]!==l)return '';
+    var nc=D.chapters[stationIndex(c)+1],ns=nc&&station(nc);
+    var tail=ns?'<a class="story-next" href="'+chapterPath(nc)+'"><span>下一站：'+e(nc.short)+'</span><strong>'+e(ns.problem)+'</strong></a>':
+      '<p class="story-done">'+e(STORY.done)+(STORY.next?' <a class="text-link" href="'+e(STORY.next.href)+'">'+e(STORY.next.label)+' →</a>':'')+'</p>';
+    return '<section class="panel story-end"><div class="story-kicker">故事線 · 第 '+(stationIndex(c)+1)+' 站完成</div><p class="story-build"><span>你現在會</span>'+e(s.build)+'</p>'+tail+'</section>';
+  }
   function home(){
     var next=flat.find(function(x){return !completed.has(x.lesson.id)})||flat[0];
     var primaryLink=D.edition==='R2'?'#slides/all':lessonPath(next.chapter,next.lesson);
@@ -231,7 +255,7 @@
     }).join('');
     return '<section class="hero"><div class="hero-decoration"></div><div class="hero-copy"><div class="hero-kicker">'+e(D.heroKicker||'POWER ELECTRONICS · LEARNING HUB')+'</div><h1>'+(D.heroTitle?e(D.heroTitle):'把電力電子，<br>學成真正能用的知識。')+'</h1><p>'+e(D.heroDescription||'從物理、磁性元件、功率開關，到 PFC、整流與 MCU 量測。想看哪一章就看哪一章。')+'</p><a class="hero-cta" href="'+primaryLink+'">'+primaryLabel+' →</a><div class="hero-stats"><div class="hero-stat"><strong>'+String(D.chapters.length).padStart(2,'0')+'</strong><span>大主題</span></div><div class="hero-stat"><strong>'+flat.length+'</strong><span>觀念小節</span></div>'+(noPages?'':'<div class="hero-stat"><strong>'+pageCount+'</strong><span>講義頁碼</span></div>')+'<div class="hero-stat"><strong>'+pct(completed.size,flat.length)+'%</strong><span>完成進度</span></div>'+(LV?'<div class="hero-stat"><strong>'+LV.dueCount()+'</strong><span>今日複習</span></div>':'')+'</div></div></section>'+
       (LV?'<div class="learn-panels"><a class="panel learn-panel" href="#path"><strong>⇢ 學習路徑</strong><span>前測 → 導讀 → 實驗＋解釋 → 評量 → 複習</span></a><a class="panel learn-panel" href="#review"><strong>↻ 今日複習 '+LV.dueCount()+' 張</strong><span>1／7／30／90 天間隔，答錯 10 分鐘後重來</span></a><a class="panel learn-panel" href="#mixed"><strong>⤨ 跨章混合測驗</strong><span>打散章節，練「該用哪個模型」</span></a><a class="panel learn-panel" href="#sheet/all"><strong>▦ 公式條件速查卡</strong><span>公式、適用條件、失效徵兆一頁看完，可列印</span></a>'+(VV?'<a class="panel learn-panel" href="#map"><strong>◎ 知識地圖</strong><span>章節與先修關係，顏色＝掌握度</span></a><a class="panel learn-panel" href="#progress"><strong>▤ 學習儀表板</strong><span>每日複習、到期預測、各章階段分布</span></a><a class="panel learn-panel" href="#visual/buck"><strong>⚡ 電路動畫與推導</strong><span>看電流走哪條路，再一步步推出轉換比</span></a>':'')+'</div>':'')+
-      readingLinks()+'<div class="section-title"><h2>選一個你想學的主題</h2>'+(noPages?'':'<a class="text-link" href="#slides/all">或瀏覽原講義 '+pageCount+' 頁 →</a>')+'</div><div class="subject-grid">'+cards+'</div>'+volumeLinks()+
+      readingLinks()+storyStrip()+'<div class="section-title"><h2>選一個你想學的主題</h2>'+(noPages?'':'<a class="text-link" href="#slides/all">或瀏覽原講義 '+pageCount+' 頁 →</a>')+'</div><div class="subject-grid">'+cards+'</div>'+volumeLinks()+
       '<div class="secondary-panels"><div class="panel continue-panel"><span class="continue-orb">↗</span><div><h3>接著學：'+e(next.chapter.short)+'</h3><p>'+e(next.lesson.title)+'</p><a class="text-link" href="'+lessonPath(next.chapter,next.lesson)+'">開啟這一節 →</a></div></div><div class="panel tip-panel"><h3>閱讀方式</h3><p>先看物理現象，再看公式與工程條件。每章有實驗與小測驗，學習記錄保存在這台裝置的瀏覽器。</p></div></div>';
   }
   function chapter(c){
@@ -239,7 +263,7 @@
     var goals=c.goals.map(function(g){return '<div class="objective"><span>✓</span>'+e(g)+'</div>'}).join('');
     var list=c.lessons.map(function(l,i){var read=completed.has(l.id);return '<a href="'+lessonPath(c,l)+'" class="lesson-row '+(read?'done':'')+'"><span class="lesson-n">'+(read?'✓':String(i+1).padStart(2,'0'))+'</span><div><h3>'+e(l.title)+'</h3><p>'+e(l.hook?l.hook.teaser:l.lead)+(noPages?'':' · P.'+e(l.pages))+'</p></div><span class="lesson-state">'+(read?'已完成':'閱讀')+(LV?' · 掌握 '+LV.pctText(LV.lessonMastery(l.id)):'')+'</span><span class="row-arrow">›</span></a>'}).join('');
     var first=c.lessons.find(function(l){return !completed.has(l.id)})||c.lessons[0];
-    return '<div style="--c:'+c.accent+'"><section class="chapter-hero"><div class="chapter-heading"><span class="chapter-badge">'+icons[c.icon]+'</span><div><span class="chapter-number-label">CHAPTER '+c.number+(noPages?'':' · P.'+c.range[0]+'–'+c.range[1])+'</span><h1>'+e(c.title)+'</h1><p>'+e(c.subtitle)+'</p></div></div><div class="chapter-meta">'+pill(c.lessons.length+' 個學習小節')+pill('約 '+c.minutes+' 分鐘')+pill('已學 '+n+'/'+c.lessons.length)+'</div><div class="chapter-actions">'+buttonLink(lessonPath(c,first),'開始／繼續學習 →',true)+(noPages?'':buttonLink('#slides/'+c.id,'講義頁碼索引'))+buttonLink('#quiz/'+c.id,'章末測驗')+(LV?buttonLink('#pretest/'+c.id,'前測')+buttonLink('#sheet/'+c.id,'條件速查卡'):'')+'</div>'+(LV?LV.stepBar(c):'')+'<div class="mini-track" style="margin-top:22px"><span style="width:'+pct(n,c.lessons.length)+'%;background:var(--c)"></span></div></section><div class="objectives">'+goals+'</div><div class="subhead"><h2>本章學習路線</h2><span class="muted">自由選讀 · '+c.lessons.length+' 節</span></div><div class="lesson-list">'+list+'</div><div class="subhead"><h2>互動工程小實驗</h2><span class="muted">即時計算 · 可調參數</span></div><div id="lab-holder"></div></div>';
+    return '<div style="--c:'+c.accent+'"><section class="chapter-hero"><div class="chapter-heading"><span class="chapter-badge">'+icons[c.icon]+'</span><div><span class="chapter-number-label">CHAPTER '+c.number+(noPages?'':' · P.'+c.range[0]+'–'+c.range[1])+'</span><h1>'+e(c.title)+'</h1><p>'+e(c.subtitle)+'</p></div></div><div class="chapter-meta">'+pill(c.lessons.length+' 個學習小節')+pill('約 '+c.minutes+' 分鐘')+pill('已學 '+n+'/'+c.lessons.length)+'</div><div class="chapter-actions">'+buttonLink(lessonPath(c,first),'開始／繼續學習 →',true)+(noPages?'':buttonLink('#slides/'+c.id,'講義頁碼索引'))+buttonLink('#quiz/'+c.id,'章末測驗')+(LV?buttonLink('#pretest/'+c.id,'前測')+buttonLink('#sheet/'+c.id,'條件速查卡'):'')+'</div>'+(LV?LV.stepBar(c):'')+stationCard(c)+'<div class="mini-track" style="margin-top:22px"><span style="width:'+pct(n,c.lessons.length)+'%;background:var(--c)"></span></div></section><div class="objectives">'+goals+'</div><div class="subhead"><h2>本章學習路線</h2><span class="muted">自由選讀 · '+c.lessons.length+' 節</span></div><div class="lesson-list">'+list+'</div><div class="subhead"><h2>互動工程小實驗</h2><span class="muted">即時計算 · 可調參數</span></div><div id="lab-holder"></div></div>';
   }
   function quick(l){
     var selected=state.quickAnswer[l.id];
@@ -271,7 +295,7 @@
       (l.id==='op'?'<section class="reading-block" id="opamp-workbench-entry"><h2>延伸操作：OP 階躍與正弦實驗</h2><p>觀察正負方向 slew、頻寬與 settling。使用來源原始教學模型；不自動套用本頁參數、不保存輸入，也不授予正式評量或實機通過。</p><a class="btn btn-primary" href="workbench/opamp-step.html">開啟階躍實驗 →</a> <a class="btn" href="workbench/opamp-sine.html">開啟正弦實驗 →</a> <a class="btn" id="opamp-course-entry" href="workbench/opamp-course.html">六課觀念 →</a></section>':'')+
       (l.id==='adc'?'<section class="reading-block" id="adc-workbench-entry"><h2>延伸操作：ADC 訊號鏈計算器</h2><p>在本站比較電流正負方向、Offset、分壓功耗、ADC code 與 C scaling 參數。計算器預設 Gain=8.2、Offset=1.65 V，與本頁範例不同；不自動傳參，也不標記完成。這不是 ADCRESULT 時序或實機驗證。</p><a class="btn btn-primary" href="workbench/adc.html">開啟 ADC 訊號鏈計算器 →</a></section>':'')+
       '<section class="reading-block"><h2>30 秒觀念確認</h2><div id="quick-check">'+quick(l)+'</div></section>'+
-      teaser+'<div class="lesson-bottom"><button type="button" class="btn '+(completed.has(l.id)?'btn-muted':'btn-primary')+'" data-action="complete">'+(completed.has(l.id)?'✓ 已標記完成':'✓ 標記這節已完成')+'</button><div class="lesson-pager">'+(prev?buttonLink(lessonPath(prev.chapter,prev.lesson),'← 上一節'):'')+(next?buttonLink(lessonPath(next.chapter,next.lesson),'下一節 →',true):buttonLink('#home','返回總覽 →',true))+'</div></div>'+(LV?'<p class="lesson-next-hint muted">標記完成後，這節的測驗、誤解與逐頁卡片會排進<a href="#review">今日複習</a>。</p>':'')+'</div>';
+      stationEnd(c,l)+teaser+'<div class="lesson-bottom"><button type="button" class="btn '+(completed.has(l.id)?'btn-muted':'btn-primary')+'" data-action="complete">'+(completed.has(l.id)?'✓ 已標記完成':'✓ 標記這節已完成')+'</button><div class="lesson-pager">'+(prev?buttonLink(lessonPath(prev.chapter,prev.lesson),'← 上一節'):'')+(next?buttonLink(lessonPath(next.chapter,next.lesson),'下一節 →',true):buttonLink('#home','返回總覽 →',true))+'</div></div>'+(LV?'<p class="lesson-next-hint muted">標記完成後，這節的測驗、誤解與逐頁卡片會排進<a href="#review">今日複習</a>。</p>':'')+'</div>';
   }
   // Page references may contain multiple ranges, e.g. "31–35、41–46".
   function pageNumbers(spec){

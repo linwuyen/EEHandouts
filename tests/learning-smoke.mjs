@@ -269,6 +269,51 @@ try{
     }finally{await phone.close()}
   });
 
+  await run('故事線：首頁站別、章節站卡、每章最後一節的完成卡',async()=>{
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    const sp=await ctx.newPage();const serr=[];sp.on('pageerror',e=>serr.push(e.message));
+    try{
+      for(const [page,count,lastChapter,lastLesson,nextVolume] of [['index.html',7,'analog','analog-control','./middle.html'],['middle.html',7,null,null,'./lower.html'],['lower.html',6,null,null,'./digital.html'],['digital.html',8,null,null,null]]){
+        await go(sp,page+'#home');
+        await sp.locator('#storyline').waitFor();
+        assert.equal(await sp.locator('#storyline .story-row').count(),count,page+' stations');
+        // Nothing read yet: the first station is the current one and shows its problem.
+        assert.equal(await sp.locator('#storyline .story-row.now').count(),1);
+        assert.ok((await sp.locator('#storyline .story-row').first().getAttribute('class')).includes('now'));
+        assert.ok((await sp.locator('#storyline .story-row.now em').textContent()).includes('你在這裡'));
+        await noOverflow(sp,page+' storyline');
+        const info=await sp.evaluate(()=>{const cs=window.EE_DATA.chapters;const c=cs[0],last=cs[cs.length-1];return {c0:c.id,l0:c.lessons[0].id,end0:c.lessons[c.lessons.length-1].id,c1:cs[1].id,cl:last.id,ll:last.lessons[last.lessons.length-1].id}});
+        // Chapter page: the station card.
+        await go(sp,page+'#chapter/'+info.c0);
+        await sp.locator('.story-card').waitFor();
+        assert.ok((await sp.locator('.story-card .story-kicker').textContent()).includes('第 1 站，共 '+count+' 站'));
+        // A lesson in the middle of a chapter has no end card; the chapter's last lesson has one that leads to the next chapter.
+        await go(sp,page+'#lesson/'+info.c0+'/'+info.l0);
+        await sp.locator('.lesson-bottom').waitFor();
+        assert.equal(await sp.locator('.story-end').count(),0);
+        await go(sp,page+'#lesson/'+info.c0+'/'+info.end0);
+        await sp.waitForFunction(i=>location.hash.endsWith(i)&&document.querySelector('.story-end'),info.end0);
+        assert.equal(await sp.locator('.story-end .story-next').getAttribute('href'),'#chapter/'+info.c1);
+        await noOverflow(sp,page+' station end');
+        // The volume's last lesson closes the volume and points at the next one, if any.
+        await go(sp,page+'#lesson/'+info.cl+'/'+info.ll);
+        await sp.waitForFunction(i=>location.hash.endsWith(i)&&document.querySelector('.story-end .story-done'),info.ll);
+        assert.equal(await sp.locator('.story-end .story-next').count(),0);
+        const link=sp.locator('.story-end .story-done a');
+        if(nextVolume)assert.equal(await link.getAttribute('href'),nextVolume);else assert.equal(await link.count(),0);
+      }
+      // Finishing a chapter moves "你在這裡" to the next station.
+      await go(sp,'index.html#home');
+      const first=await sp.evaluate(()=>window.EE_DATA.chapters[0].lessons.map(l=>l.id));
+      for(const id of first){await go(sp,'index.html#lesson/ac/'+id);await sp.waitForFunction(i=>location.hash.endsWith(i)&&document.querySelector('[data-action="complete"]'),id);await sp.locator('[data-action="complete"]').click()}
+      await go(sp,'index.html#home');
+      await sp.locator('#storyline .story-row.done').first().waitFor();
+      assert.equal(await sp.locator('#storyline .story-row.done').count(),1);
+      assert.ok((await sp.locator('#storyline .story-row').nth(1).getAttribute('class')).includes('now'));
+      assert.deepEqual(serr,[]);
+    }finally{await ctx.close()}
+  });
+
   await run('手機 390px：路徑、複習、速查卡、混合測驗不橫向溢位',async()=>{
     const m=await browser.newPage({viewport:{width:390,height:844}});
     for(const r of ['index.html#path','index.html#review','index.html#sheet/all','index.html#mixed','index.html#chapter/ac','middle.html#path']){
