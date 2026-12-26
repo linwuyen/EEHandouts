@@ -271,7 +271,8 @@ const labels=await page.locator('.equation-label').allTextContents();
 assert.equal(labels.length,2);
 assert.ok(labels[0].includes('第 34 頁')&&labels[0].includes('二次側'));
 assert.ok(labels[1].includes('第 35 頁')&&labels[1].includes('一次側'));
-const explanation=await page.locator('.reading-block').first().innerText();
+// The explanation block is no longer the first block: the scenario question and the lab come before it.
+const explanation=await page.locator('article.reading-block').first().innerText();
 assert.ok(explanation.includes('脈衝變壓器')&&explanation.includes('光耦'));
 pass('Slide 34 secondary-side PWM and slide 35 primary-side PWM remain distinct');
 

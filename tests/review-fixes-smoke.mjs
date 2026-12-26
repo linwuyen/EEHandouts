@@ -74,7 +74,9 @@ for(const [name,engine] of Object.entries(engines)){
   });
   assert.equal(await metric('總次級視在功率'),120,'F03 voltage doubling keeps secondary currents fixed');
   assert.equal(await metric('理想一次側電流'),.63,'F03 displayed .625 A rounded to .63 A');
-  await page.locator('.interactive-reset').click();
+  // Scenario-first lesson: its lab opens unlocked; the button below resets it into the classic flow.
+  if(await page.locator('#lesson-interactive').getAttribute('data-open-explore')==='true')await page.locator('[data-classic]').click();
+  else await page.locator('.interactive-reset').click();
   await page.locator('[data-predict="down"]').click();
   await page.locator('[data-verify-target]').click();
   assert.match(await page.locator('.interactive-feedback').innerText(),/^符合預測/,
