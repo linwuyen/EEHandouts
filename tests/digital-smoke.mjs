@@ -291,12 +291,12 @@ try {
         const h2 = t => [...document.querySelectorAll('.reading-block h2')].find(h => h.textContent === t);
         const ctl = [...document.querySelectorAll('.lesson-layout input,.lesson-layout button,.lesson-layout summary')].find(x => x.offsetParent);
         return {open: document.querySelectorAll('details.deep-section[open]').length, n: document.querySelectorAll('details.deep-section').length,
-          lab: y(h2('操作、預測、驗證')), formula: y(h2('核心公式與條件')), first: y(ctl) / innerHeight, screens: document.documentElement.scrollHeight / innerHeight};
+          lab: y(h2('動手驗證')), formula: y(h2('核心公式與條件')), first: y(ctl) / innerHeight, screens: document.documentElement.scrollHeight / innerHeight};
       });
       assert.equal(before.open, 0, 'derivations start folded');
       assert.ok(before.n >= 3);
       assert.ok(before.lab < before.formula, 'the lab comes before the formula block');
-      assert.ok(before.first < 3.2, 'first control within about three screens, got ' + before.first.toFixed(1));
+      assert.ok(before.first < 1, 'the scenario choices are on the first screen, got ' + before.first.toFixed(1));
       assert.ok(before.screens < 9.5, 'folded lesson length, got ' + before.screens.toFixed(1));
       // One title opens one derivation; its math is typeset.
       const first = pp.locator('details.deep-section').first();

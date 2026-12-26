@@ -250,11 +250,11 @@
   // 情境題不計分、不儲存，只留在這個畫面。
   function hookCard(l){
     var h=l.hook,picked=state.hookAnswer[l.id];
-    var done=picked!==undefined;
+    var done=picked!==undefined,lab=hasInteractive(l); // a few lessons have no lab: the pointer then leads into the reading
     return '<p class="hook-kicker">先猜猜看</p><p class="hook-scene">'+e(h.scene)+'</p><p class="hook-ask">'+e(h.ask)+'</p>'+
       '<div class="quiz-choices">'+choiceButtons('hook:'+l.id,h,done?picked:null,'hook-pick',pageSalt)+'</div>'+
-      (done?'<div class="hook-after" role="status"><strong>'+(picked===h.correct?'猜對了。':'很多人都這樣猜。')+'</strong><p>'+e(h.after)+'</p><p class="hook-try"><strong>動手驗證：</strong>'+e(h.try)+'</p></div>':
-            '<p class="hook-note muted">不計分。猜完再往下做實驗。</p>');
+      (done?'<div class="hook-after" role="status"><strong>'+(picked===h.correct?'猜對了。':'很多人都這樣猜。')+'</strong><p>'+e(h.after)+'</p><p class="hook-try"><strong>'+(lab?'動手驗證：':'接著看：')+'</strong>'+e(h.try)+'</p></div>':
+            '<p class="hook-note muted">'+(lab?'不計分。猜完再往下做實驗。':'不計分。猜完再往下讀。')+'</p>');
   }
   function lesson(c,l){
     var idx=flat.findIndex(function(x){return x.lesson.id===l.id}),prev=flat[idx-1],next=flat[idx+1];

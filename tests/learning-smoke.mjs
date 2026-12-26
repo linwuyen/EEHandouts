@@ -245,10 +245,26 @@ try{
         assert.equal(fit.state,'OPEN',h.id+' lab opens unlocked');
         await noOverflow(pp,h.id);
       }
-      // A volume without scenario questions keeps the explanation-first heading and the gated lab.
-      await go(pp,'digital.html#lesson/dmeas/dmeas-pipeline');
-      await pp.waitForFunction(()=>location.hash.endsWith('dmeas-pipeline')&&[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象'));
-      assert.equal(await pp.locator('#lesson-hook').count(),0);
+      // The digital and lower volumes load a chapter at a time: the teaser comes from the chapter stub, the card from the loaded chapter.
+      for(const [vol,count] of [['digital',77],['lower',43]]){
+        await go(pp,vol+'.html#home');
+        const ls=await pp.evaluate(()=>window.EE_DATA.chapters.flatMap(c=>c.lessons.map(l=>({c:c.id,id:l.id,teaser:l.hook&&l.hook.teaser}))));
+        assert.equal(ls.length,count);assert.ok(ls.every(h=>h.teaser),'every '+vol+' lesson stub carries its teaser');
+        for(const h of ls){
+          await go(pp,vol+'.html#lesson/'+h.c+'/'+h.id);
+          await pp.waitForFunction(t=>document.querySelector('.lesson-lead')?.textContent===t&&document.querySelectorAll('#lesson-hook .quiz-choice').length===3,h.teaser);
+          const fit=await pp.evaluate(()=>({bottom:[...document.querySelectorAll('#lesson-hook .quiz-choice')].pop().getBoundingClientRect().bottom+scrollY,vh:innerHeight,
+            lab:!!document.querySelector('#lesson-interactive'),note:document.querySelector('.hook-note').textContent}));
+          assert.ok(fit.bottom<fit.vh,h.id+' choices end at '+Math.round(fit.bottom)+' px, past the first screen');
+          assert.equal(fit.note,fit.lab?'不計分。猜完再往下做實驗。':'不計分。猜完再往下讀。',h.id+' note matches whether the lesson has a lab');
+          await noOverflow(pp,h.id);
+        }
+      }
+      // A lesson without a lab points into the reading instead of a lab.
+      await go(pp,'digital.html#lesson/dctl/dctl-timing');
+      await pp.locator('#lesson-hook .quiz-choice').first().click();
+      assert.equal(await pp.locator('.hook-try strong').textContent(),'接著看：');
+      assert.equal(await pp.locator('#lesson-interactive').count(),0);
       assert.deepEqual(perr,[]);
     }finally{await phone.close()}
   });

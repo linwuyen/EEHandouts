@@ -62,7 +62,7 @@ export function checkChapter(c, MATH, {diagrams = {}, minSections = 3} = {}) {
       if (s.detail) assert.ok(s.detail.q && s.detail.a, `${l.id} detail`);
       for (const k of Object.keys(s)) assert.ok(['title', 'paras', 'diagram', 'tex', 'table', 'detail', 'after'].includes(k), `${l.id} unknown section field ${k}`);
     }
-    for (const k of Object.keys(l)) assert.ok(['id', 'title', 'pages', 'lead', 'explain', 'formula', 'example', 'points', 'trap', 'quiz', 'sections', 'open'].includes(k), `${l.id} unknown lesson field ${k}`);
+    for (const k of Object.keys(l)) assert.ok(['id', 'title', 'pages', 'lead', 'explain', 'formula', 'example', 'points', 'trap', 'quiz', 'sections', 'open', 'hook'].includes(k), `${l.id} unknown lesson field ${k}`);
     if (l.open !== undefined) checkOpen(l);
   }
   // Choice wording must not give the answer away (the same rule tests/content-contracts.mjs applies to every volume):

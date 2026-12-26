@@ -92,7 +92,8 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
   // A chapter is either fully converted or not at all, so the "next question" chain has no gaps.
   const HOOK_FIELDS=['teaser','scene','ask','choices','correct','after','try'];
   let hooks=0;
-  for(const [name,course] of [['upper',upper],['middle',middle]]){
+  const volumes=[['upper',upper],['middle',middle],['digital',chaptered('digital-data.js')],['lower',chaptered('lower-data.js')]];
+  for(const [name,course] of volumes){
     for(const c of course.chapters){
       const withHook=c.lessons.filter(l=>l.hook!==undefined);
       assert.ok(withHook.length===0||withHook.length===c.lessons.length,name+' '+c.id+' is partly converted to scenario-first lessons');
@@ -109,8 +110,8 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
       }
     }
   }
-  assert.equal(hooks,72,'scenario-first lesson count (update README when it changes)');
-  assert.ok(upper.chapters.every(c=>c.lessons.every(l=>l.hook)),'every upper-volume lesson is scenario-first');
+  assert.equal(hooks,192,'scenario-first lesson count (update README when it changes)');
+  for(const [name,course] of volumes)assert.ok(course.chapters.every(c=>c.lessons.every(l=>l.hook)),'every '+name+'-volume lesson is scenario-first');
   assert.ok(readme.includes('先動手再讀'),'README documents the scenario-first lessons');
-  console.log('PASS upper and middle open questions: 28 each; scenario-first lessons: '+hooks);
+  console.log('PASS upper and middle open questions: 28 each; scenario-first lessons in four volumes: '+hooks);
 }
