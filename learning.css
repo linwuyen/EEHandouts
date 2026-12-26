@@ -167,3 +167,33 @@ a.adder-row:hover{border-color:var(--accent)}
   .hook-ask{margin-bottom:10px;font-size:calc(18px*var(--fs))}
   .hook-note{margin-top:8px}
 }
+
+/* 故事線：首頁的站別列表、章節頁的站卡、每章最後一節的完成卡 */
+.story-panel{margin:26px 0 8px;padding:22px}
+.story-kicker{font-size:calc(12px*var(--fs));font-weight:800;letter-spacing:.08em;color:var(--accent);margin-bottom:6px}
+.story-panel h2{margin:0 0 6px;font-size:calc(21px*var(--fs))}
+.story-goal{margin:0 0 14px;color:var(--muted);line-height:1.7}
+.story-list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.story-row a{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:10px;border:1px solid transparent;color:var(--text);text-decoration:none;min-height:44px}
+.story-row a:hover,.story-row a:focus-visible{border-color:var(--accent)}
+.story-n{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:calc(13px*var(--fs));border:1.5px solid var(--line);color:var(--muted)}
+.story-text{display:grid;gap:2px;min-width:0}
+.story-text strong{line-height:1.5}
+.story-text strong em{font-style:normal;font-size:calc(12px*var(--fs));font-weight:800;color:var(--accent);margin-left:8px}
+.story-text>span{color:var(--muted);line-height:1.6;font-size:calc(14px*var(--fs))}
+.story-row.done .story-n{background:var(--accent);border-color:var(--accent);color:#fff}
+.story-row.now a{border-color:var(--accent);background:var(--paper-2)}
+.story-row.now .story-n{border-color:var(--accent);color:var(--accent)}
+.story-row.now .story-text>span{color:var(--text)}
+.story-done{margin:14px 0 0;line-height:1.7}
+.story-card,.story-end{margin:20px 0 0;padding:18px 20px}
+.story-problem,.story-build{margin:0 0 10px;line-height:1.7}
+.story-build{margin-bottom:0}
+.story-problem span,.story-build span{display:block;font-size:calc(12px*var(--fs));font-weight:800;color:var(--muted);margin-bottom:2px}
+.story-problem{font-weight:700}
+.story-end{margin-top:22px}
+.story-next{display:block;margin-top:14px;padding:14px 16px;border-radius:12px;border:1px solid var(--line);background:var(--paper-2);color:var(--text);text-decoration:none}
+.story-next span{display:block;font-size:calc(12px*var(--fs));font-weight:800;color:var(--accent);margin-bottom:4px}
+.story-next strong{line-height:1.6}
+.story-next:hover,.story-next:focus-visible{border-color:var(--accent)}
+@media(max-width:640px){.story-panel{padding:16px}.story-row a{padding:10px 8px}}
