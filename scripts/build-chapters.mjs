@@ -26,6 +26,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /* The fields learning-core.js buildCards() reads to decide which cards exist. */
 export const stubLesson = l => ({
   id: l.id, title: l.title, pages: l.pages,
+  // The chapter list and the "next question" link show the teaser before the chapter is loaded.
+  ...(l.hook ? {hook: {teaser: l.hook.teaser}} : {}),
   ...(l.quiz && Array.isArray(l.quiz.choices) ? {quiz: {choices: []}} : {}),
   ...(l.trap ? {trap: ' '} : {}),
   ...(Array.isArray(l.open) ? {open: l.open.map(o => ({id: o.id, q: ' ', a: ' '}))} : {})
