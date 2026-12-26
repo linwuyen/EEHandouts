@@ -109,7 +109,7 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
       }
     }
   }
-  assert.equal(hooks,38,'scenario-first lesson count (update README when it changes)');
+  assert.equal(hooks,72,'scenario-first lesson count (update README when it changes)');
   assert.ok(upper.chapters.every(c=>c.lessons.every(l=>l.hook)),'every upper-volume lesson is scenario-first');
   assert.ok(readme.includes('先動手再讀'),'README documents the scenario-first lessons');
   console.log('PASS upper and middle open questions: 28 each; scenario-first lessons: '+hooks);

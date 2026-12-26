@@ -122,7 +122,8 @@
   }
   function deepSections(l){
     if(!Array.isArray(l.sections)||!l.sections.length)return '';
-    return '<article class="reading-block deep-block"><h2>深入推導</h2>'+l.sections.map(function(s,i){
+    // Each derivation is folded behind its title so the page reads as an outline first.
+    return '<article class="reading-block deep-block"><div class="deep-head"><h2>深入推導</h2><button type="button" class="btn btn-muted deep-toggle" data-action="deep-toggle-all" aria-expanded="false">全部展開</button></div><p class="deep-hint muted">共 '+l.sections.length+' 段，點標題展開想看的那一段。</p>'+l.sections.map(function(s,i){
       var paras=function(list){return (list||[]).map(function(p){return '<p>'+e(p)+'</p>'}).join('')};
       var fig='';
       var dg=s.diagram&&window.EE_DIAGRAMS&&window.EE_DIAGRAMS[s.diagram];
@@ -132,7 +133,7 @@
       }).join('')+'<div class="equation-original"><span>無法載入數學排版，顯示文字版本：</span><div>'+s.tex.map(function(t){return e(t.label+'：'+(t.plain||t.tex))}).join('<br>')+'</div></div></div>':'';
       var table=s.table?'<div class="deep-table-wrap" tabindex="0"><table class="deep-table"><thead><tr>'+(s.table.head||[]).map(function(h){return '<th scope="col">'+e(h)+'</th>'}).join('')+'</tr></thead><tbody>'+(s.table.rows||[]).map(function(r){return '<tr>'+r.map(function(x){return '<td>'+e(x)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>':'';
       var detail=s.detail?'<details class="deep-detail"><summary>'+e(s.detail.q)+'</summary><p>'+e(s.detail.a)+'</p></details>':'';
-      return '<section class="deep-section" id="'+e(l.id)+'-s'+(i+1)+'"><h3><span class="deep-n">'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</h3>'+paras(s.paras)+fig+tex+table+paras(s.after)+detail+'</section>';
+      return '<details class="deep-section" id="'+e(l.id)+'-s'+(i+1)+'"><summary><h3><span class="deep-n">'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</h3></summary>'+paras(s.paras)+fig+tex+table+paras(s.after)+detail+'</details>';
     }).join('')+'</article>';
   }
   function typesetFormulas(){
@@ -262,10 +263,10 @@
     var teaser=hooked&&next&&next.lesson.hook?'<a class="hook-next" href="'+lessonPath(next.chapter,next.lesson)+'"><span>下一節要解開的問題</span><strong>'+e(next.lesson.hook.teaser)+'</strong></a>':'';
     return '<div class="lesson-layout'+(hooked?' lesson-hooked':'')+'" style="--c:'+c.accent+'"><a class="back-link" href="'+chapterPath(c)+'">← 返回 '+e(c.short)+'</a><header class="lesson-header"><div class="eyebrow">CH '+c.number+' · '+e(c.short)+'</div><h1>'+e(l.title)+'</h1><p class="lesson-lead">'+e(hooked?l.hook.teaser:l.lead)+'</p><div class="lesson-meta">'+(noPages?'':pill('講義 P.'+l.pages))+pill(hooked?'先動手再讀':'白話導讀')+(LV?pill('掌握 '+LV.pctText(LV.lessonMastery(l.id))):'')+'</div></header>'+
       (hooked?'<section class="reading-block hook-block" id="lesson-hook">'+hookCard(l)+'</section>'+labBlock:'')+
-      '<article class="reading-block"><h2>'+(hooked?'原來是這樣':'先理解物理現象')+'</h2>'+(hooked?'<p class="hook-answer">'+e(l.lead)+'</p>':'')+l.explain.map(function(p){return '<p>'+e(p)+'</p>'}).join('')+'</article>'+
+      '<article class="reading-block"><h2>'+(hooked?'原來是這樣':'先理解物理現象')+'</h2>'+(hooked?'<p class="hook-answer">'+e(l.lead)+'</p>':'')+l.explain.map(function(p){return '<p>'+e(p)+'</p>'}).join('')+'</article>'+(hooked?'':labBlock)+
       '<article class="reading-block"><h2>核心公式與條件</h2><div class="formula-panel"><div class="formula-icon">ƒ</div><div><strong>KEY RELATION</strong>'+formulaMarkup(l)+'</div></div><h3>帶入數字看看</h3><div class="example">'+e(l.example)+'</div></article>'+deepSections(l)+
       '<article class="reading-block"><h2>工程現場要注意</h2><div class="point-list">'+l.points.map(function(p){return '<div class="point-item"><span class="point-dot"></span><span>'+e(p)+'</span></div>'}).join('')+'</div><div class="warning-note"><strong>!</strong><div><strong>常見誤解</strong><div>'+e(l.trap)+'</div></div></div></article>'+
-      (hooked?'':labBlock)+(LV?LV.explainSection(l)+LV.openSection(l):'')+
+      (LV?LV.explainSection(l)+LV.openSection(l):'')+
       (l.id==='mid-buck-pwm'?'<section class="reading-block" id="buck-workbench-entry"><h2>把這一節放進同一台電路驗證</h2><p>本站 Buck 連續實驗：先預測、操作、觀察、說明原因，再換條件驗證。每次從零初值重跑 16 ms；實驗證據與教材已讀分開保存，不代表實機通過。</p><a class="btn btn-primary" href="workbench/index.html?from=mid-buck-pwm#experiment-energy">進入 Buck 連續實驗 →</a></section>':'')+
       (l.id==='op'?'<section class="reading-block" id="opamp-workbench-entry"><h2>延伸操作：OP 階躍與正弦實驗</h2><p>觀察正負方向 slew、頻寬與 settling。使用來源原始教學模型；不自動套用本頁參數、不保存輸入，也不授予正式評量或實機通過。</p><a class="btn btn-primary" href="workbench/opamp-step.html">開啟階躍實驗 →</a> <a class="btn" href="workbench/opamp-sine.html">開啟正弦實驗 →</a> <a class="btn" id="opamp-course-entry" href="workbench/opamp-course.html">六課觀念 →</a></section>':'')+
       (l.id==='adc'?'<section class="reading-block" id="adc-workbench-entry"><h2>延伸操作：ADC 訊號鏈計算器</h2><p>在本站比較電流正負方向、Offset、分壓功耗、ADC code 與 C scaling 參數。計算器預設 Gain=8.2、Offset=1.65 V，與本頁範例不同；不自動傳參，也不標記完成。這不是 ADCRESULT 時序或實機驗證。</p><a class="btn btn-primary" href="workbench/adc.html">開啟 ADC 訊號鏈計算器 →</a></section>':'')+
@@ -508,6 +509,14 @@
     if(ev.shiftKey&&(document.activeElement===first||!searchOverlay.contains(document.activeElement))){ev.preventDefault();last.focus()}
     else if(!ev.shiftKey&&(document.activeElement===last||!searchOverlay.contains(document.activeElement))){ev.preventDefault();first.focus()}
   }
+  // Folded derivations: printing shows all of them; the expand-all button follows manual toggles.
+  window.addEventListener('beforeprint',function(){document.querySelectorAll('details.deep-section').forEach(function(d){d.open=true})});
+  document.addEventListener('toggle',function(ev){
+    if(!ev.target.matches||!ev.target.matches('details.deep-section'))return;
+    var btn=document.querySelector('.deep-toggle'),all=Array.from(document.querySelectorAll('details.deep-section'));
+    if(!btn)return;var every=all.every(function(d){return d.open});
+    btn.setAttribute('aria-expanded',String(every));btn.textContent=every?'全部收合':'全部展開';
+  },true);
   $('#search-trigger').addEventListener('click',openSearch);
   $('#search-close').addEventListener('click',closeSearch);
   $('#search-backdrop').addEventListener('click',closeSearch);
@@ -540,7 +549,8 @@
       if(marking){if(LV){var added=LV.introduceLesson(l.id);toast(added?'已加入 '+added+' 張複習卡':'這節的卡片已在複習中')}}
       refreshChrome();updateCompleteButton(b,l);
     }
-    if(act==='hook-pick'&&l&&l.hook&&state.hookAnswer[l.id]===undefined){state.hookAnswer[l.id]=Number(b.dataset.index);$('#lesson-hook').innerHTML=hookCard(l);return}
+    if(act==='deep-toggle-all'){var all=Array.from(document.querySelectorAll('details.deep-section')),openAll=b.getAttribute('aria-expanded')!=='true';all.forEach(function(d){d.open=openAll});b.setAttribute('aria-expanded',String(openAll));b.textContent=openAll?'全部收合':'全部展開';return}
+      if(act==='hook-pick'&&l&&l.hook&&state.hookAnswer[l.id]===undefined){state.hookAnswer[l.id]=Number(b.dataset.index);$('#lesson-hook').innerHTML=hookCard(l);return}
     if(act==='quick'&&l&&state.quickAnswer[l.id]===undefined){state.quickAnswer[l.id]=Number(b.dataset.index);if(LV){LV.store.introduce(['quiz:'+l.id],Date.now());LV.rateQuiz(l.id,state.quickAnswer[l.id]===l.quiz.correct);refreshChrome()}$('#quick-check').innerHTML=quick(l)}
     if(act==='quiz-answer'&&c&&state.quiz&&state.quiz.answer===null){var answer=Number(b.dataset.index);state.quiz.answer=answer;if(answer===c.lessons[state.quiz.index].quiz.correct)state.quiz.score++;if(LV){var ql=c.lessons[state.quiz.index];LV.store.introduce(['quiz:'+ql.id],Date.now());LV.rateQuiz(ql.id,answer===ql.quiz.correct)}main.innerHTML=quiz(c)}
     if(act==='quiz-next'&&c&&state.quiz){state.quiz.index++;state.quiz.answer=null;if(state.quiz.index>=c.lessons.length){state.quiz.done=true;if(LV){LV.quizRecord(c.id,state.quiz.score,c.lessons.length);refreshChrome()}}main.innerHTML=quiz(c);window.scrollTo(0,0)}

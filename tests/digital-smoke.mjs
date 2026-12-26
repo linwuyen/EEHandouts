@@ -280,6 +280,46 @@ try {
     await page.locator('.review-open .grade-good').click();
   });
 
+  await run('derivations are folded behind their titles and the lab comes before the formulas', async () => {
+    const phone = await browser.newContext({viewport: {width: 390, height: 844}});
+    const pp = await phone.newPage();
+    try {
+      await go(pp, 'digital.html#lesson/dmeas/dmeas-pipeline');
+      await pp.locator('details.deep-section').first().waitFor();
+      const before = await pp.evaluate(() => {
+        const y = el => el.getBoundingClientRect().top + scrollY;
+        const h2 = t => [...document.querySelectorAll('.reading-block h2')].find(h => h.textContent === t);
+        const ctl = [...document.querySelectorAll('.lesson-layout input,.lesson-layout button,.lesson-layout summary')].find(x => x.offsetParent);
+        return {open: document.querySelectorAll('details.deep-section[open]').length, n: document.querySelectorAll('details.deep-section').length,
+          lab: y(h2('操作、預測、驗證')), formula: y(h2('核心公式與條件')), first: y(ctl) / innerHeight, screens: document.documentElement.scrollHeight / innerHeight};
+      });
+      assert.equal(before.open, 0, 'derivations start folded');
+      assert.ok(before.n >= 3);
+      assert.ok(before.lab < before.formula, 'the lab comes before the formula block');
+      assert.ok(before.first < 3.2, 'first control within about three screens, got ' + before.first.toFixed(1));
+      assert.ok(before.screens < 9.5, 'folded lesson length, got ' + before.screens.toFixed(1));
+      // One title opens one derivation; its math is typeset.
+      const first = pp.locator('details.deep-section').first();
+      assert.equal(await first.locator('p').first().isVisible(), false);
+      await first.locator('summary').click();
+      assert.equal(await first.evaluate(d => d.open), true);
+      assert.equal(await first.locator('p').first().isVisible(), true);
+      assert.equal(await pp.locator('.deep-toggle').getAttribute('aria-expanded'), 'false');
+      // Expand all, then collapse all.
+      await pp.locator('.deep-toggle').click();
+      assert.equal(await pp.locator('details.deep-section[open]').count(), before.n);
+      assert.equal(await pp.locator('.deep-toggle').textContent(), '全部收合');
+      await pp.waitForFunction(() => document.querySelectorAll('.deep-equations .katex').length > 0);
+      await noOverflow(pp, 'expanded derivations');
+      await pp.locator('.deep-toggle').click();
+      assert.equal(await pp.locator('details.deep-section[open]').count(), 0);
+      assert.equal(await pp.locator('.deep-toggle').textContent(), '全部展開');
+      // Printing opens every derivation.
+      await pp.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+      assert.equal(await pp.locator('details.deep-section[open]').count(), before.n);
+    } finally { await phone.close(); }
+  });
+
   await run('search finds lessons by deep-section text', async () => {
     await go(page, 'digital.html#home');
     await page.keyboard.press('Control+K');

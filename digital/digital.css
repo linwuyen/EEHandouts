@@ -165,3 +165,17 @@
 
 /* 韌體實作與感測保護章：手機上 SVG 會縮小，把圖內文字放大補回來 */
 @media(max-width:680px){.dg-measure .viz:is([data-viz="buffer"],[data-viz="acq"],[data-viz="shutdown"],[data-viz="hrpwm"],[data-viz="link"],[data-viz="ring"],[data-viz="slice"],[data-viz="done"],[data-viz="spi"],[data-viz="sense"],[data-viz="remote"],[data-viz="window"],[data-viz="fault"],[data-viz="ramp"]) svg text{font-size:20px}.dg-measure .viz:is([data-viz="memory"],[data-viz="flash"],[data-viz="chain"]) svg text{font-size:18px}}
+
+/* Folded derivations: the title row is the control. */
+.deep-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.deep-head h2{margin:0}
+.deep-toggle{min-height:44px}
+.deep-hint{margin:6px 0 10px;font-size:calc(13px*var(--fs))}
+details.deep-section>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px}
+details.deep-section>summary::-webkit-details-marker{display:none}
+details.deep-section>summary::after{content:"+";margin-left:auto;font:600 calc(20px*var(--fs))/1 ui-monospace,Menlo,Consolas,monospace;color:var(--accent)}
+details.deep-section[open]>summary::after{content:"−"}
+details.deep-section>summary h3{margin:0;flex:1}
+details.deep-section[open]>summary{margin-bottom:12px}
+details.deep-section>summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+@media print{details.deep-section>summary::after{display:none}}

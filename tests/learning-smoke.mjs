@@ -233,11 +233,22 @@ try{
         assert.equal(fit.state,'OPEN',h.id+' lab opens unlocked');
         await noOverflow(pp,h.id);
       }
-      // A volume without scenario questions keeps the old layout.
-      await go(pp,'middle.html#lesson/mid-basics/mid-topologies');
-      assert.equal(await pp.locator('#lesson-interactive').getAttribute('data-learning-state'),'READY');
-      assert.equal(await pp.locator('#lesson-interactive .interactive-prediction').isVisible(),true);
-      assert.ok(await pp.evaluate(()=>[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象')));
+      // The middle volume is scenario-first too: same checks for each of its lessons.
+      await go(pp,'middle.html#home');
+      const mid=await pp.evaluate(()=>window.EE_DATA.chapters.flatMap(c=>c.lessons.map(l=>({c:c.id,id:l.id,teaser:l.hook&&l.hook.teaser,lab:!!window.EE_INTERACTIVE.catalog[l.id]}))));
+      assert.equal(mid.length,34);assert.ok(mid.every(h=>h.teaser&&h.lab),'every middle lesson has a scenario question and a lab');
+      for(const h of mid){
+        await go(pp,'middle.html#lesson/'+h.c+'/'+h.id);
+        await pp.waitForFunction(t=>document.querySelector('.lesson-lead')?.textContent===t,h.teaser);
+        const fit=await pp.evaluate(()=>({bottom:[...document.querySelectorAll('#lesson-hook .quiz-choice')].pop().getBoundingClientRect().bottom+scrollY,vh:innerHeight,state:document.querySelector('#lesson-interactive').dataset.learningState}));
+        assert.ok(fit.bottom<fit.vh,h.id+' choices end at '+Math.round(fit.bottom)+' px, past the first screen');
+        assert.equal(fit.state,'OPEN',h.id+' lab opens unlocked');
+        await noOverflow(pp,h.id);
+      }
+      // A volume without scenario questions keeps the explanation-first heading and the gated lab.
+      await go(pp,'digital.html#lesson/dmeas/dmeas-pipeline');
+      await pp.waitForFunction(()=>location.hash.endsWith('dmeas-pipeline')&&[...document.querySelectorAll('h2')].some(h=>h.textContent==='先理解物理現象'));
+      assert.equal(await pp.locator('#lesson-hook').count(),0);
       assert.deepEqual(perr,[]);
     }finally{await phone.close()}
   });
