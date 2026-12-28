@@ -39,8 +39,8 @@ try {
   await page.evaluate(() => window.EE_CHAPTERS.ensure('all'));
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({c: c.id, id: l.id, sections: l.sections.length}))));
 
-  await run('all 43 lessons: math, deep sections, lab or exercises', async () => {
-    assert.equal(lessons.length, 43);
+  await run('all 45 lessons: math, deep sections, lab or exercises', async () => {
+    assert.equal(lessons.length, 45);
     let labs = 0;
     for (const l of lessons) {
       await go(page, `lower.html#lesson/${l.c}/${l.id}`);
@@ -65,7 +65,7 @@ try {
       assert.equal(state.broken, false, l.id + ' lab or exercises show a broken number');
       labs += state.lab;
     }
-    assert.ok(labs >= 22, 'lessons with a lab: ' + labs);
+    assert.ok(labs >= 26, 'lessons with a lab: ' + labs);
     assert.deepEqual(errors, []);
   });
 
@@ -85,6 +85,32 @@ try {
       assert.ok((await lab.locator('.viz-status').innerText()).trim().length > 5, c + ' status explains the result');
       assert.ok(!/NaN|undefined|Infinity/.test(await lab.innerText()), c + ' lab text');
     }
+    assert.deepEqual(errors, []);
+  });
+
+  await run('single-phase lessons: controller comparison, power reversal, start-up order, waveform quiz', async () => {
+    const open = async (id, labs) => {
+      await go(page, 'lower.html#lesson/inv1/' + id);
+      await page.locator('#lesson-interactive .practice').waitFor();
+      assert.equal(await page.locator('#lesson-interactive .viz').count(), labs, id + ' labs');
+      return page.locator('#lesson-interactive .viz');
+    };
+    const press = (lab, key, value) => lab.locator(`[data-choice="${key}"][data-value="${value}"]`).click();
+    const status = (lab) => lab.locator('.viz-status').innerText();
+    let viz = await open('inv1-voltage-loop', 1);
+    assert.match(await viz.locator('.viz-readout').innerText(), /31\.0 V[\s\S]*0\.3 V/);
+    viz = await open('inv1-reverse', 2);
+    assert.match(await status(viz.first()), /先超過 450 V/);
+    await press(viz.first(), 'ff', 'on');
+    assert.match(await status(viz.first()), /前饋先把電流命令換到新的方向/);
+    await press(viz.nth(1), 'order', 'pll');
+    assert.match(await status(viz.nth(1)), /差了 60 度/);
+    assert.match(await status(viz.first()), /前饋先/, 'the two labs of one lesson do not share state');
+    viz = await open('inv1-waveform', 1);
+    await press(viz, 'guess', 'clip');
+    assert.match(await status(viz), /不太像/);
+    await press(viz, 'guess', 'dead');
+    assert.match(await status(viz), /對了/);
     assert.deepEqual(errors, []);
   });
 
@@ -123,11 +149,11 @@ try {
     assert.equal(await page.locator('.path-list article, .path-list .path-row, .path-list > *').count() >= 6, true);
     assert.equal(await page.locator('a.adder-row[href="./middle.html#path"]').count(), 1, 'the path names the volumes this one builds on');
     await go(page, 'lower.html#sheet/all');
-    assert.ok(await page.locator('.sheet-table tr').count() >= 43);
+    assert.ok(await page.locator('.sheet-table tr').count() >= 45);
     await go(page, 'lower.html#map');
     assert.ok(await page.locator('#main-content svg').count() > 0);
     await go(page, 'lower.html#progress');
-    assert.match(await page.locator('#main-content').textContent(), /全部 110 張卡/);
+    assert.match(await page.locator('#main-content').textContent(), /全部 114 張卡/);
     assert.deepEqual(errors, []);
     await page.evaluate(() => { localStorage.removeItem('ee.lower.done'); localStorage.removeItem('ee.lower.done.learn'); });
   });
@@ -195,7 +221,7 @@ try {
   await run('390 px: home, lessons and labs without horizontal overflow', async () => {
     const small = await browser.newContext({viewport: {width: 390, height: 800}});
     const p = await small.newPage();
-    for (const route of ['lower.html#home', 'lower.html#chapter/pfc', 'lower.html#lesson/inv3/inv3-svpwm', 'lower.html#lesson/res/res-llc-gain', 'lower.html#lesson/mlv/mlv-npc', 'lower.html#sheet/pv']) {
+    for (const route of ['lower.html#home', 'lower.html#chapter/pfc', 'lower.html#lesson/inv3/inv3-svpwm', 'lower.html#lesson/res/res-llc-gain', 'lower.html#lesson/mlv/mlv-npc', 'lower.html#lesson/inv1/inv1-reverse', 'lower.html#lesson/inv1/inv1-waveform', 'lower.html#sheet/pv']) {
       await p.goto(BASE + '/' + route);
       await p.locator('#main-content h1').first().waitFor();
       await p.waitForTimeout(400);
@@ -214,4 +240,4 @@ try {
   });
 } finally { await browser.close(); }
 if (failures.length) { console.error('FAILED', failures); process.exit(1); }
-console.log('PASS lower volume chromium: home, 43 lessons, labs, exercises, learning loop, search, volume links, dark theme, 390 px');
+console.log('PASS lower volume chromium: home, 45 lessons, labs, exercises, learning loop, search, volume links, dark theme, 390 px');

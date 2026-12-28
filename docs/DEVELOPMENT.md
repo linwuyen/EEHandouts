@@ -154,7 +154,7 @@ Node.js 22 開發環境：執行 `npm ci --ignore-scripts`，再安裝 Chromium�
 ## 下冊（lower.html）
 
 - `lower.html` 與數位分冊用同一套外殼。`lower-data.js` 設定 `volume: 'lower'`、`noPages: true`、`progressKey: 'ee.lower.done'`，並在 `chapterSources` 列出六個章節檔（`lower-pfc-data.js`、`lower-inv1-data.js`、`lower-inv3-data.js`、`lower-mlv-data.js`、`lower-pv-data.js`、`lower-res-data.js`）。發布時同樣分章載入（`chapters/lower-*.js`）。
-- 每章一個目錄 `lower/<章>/`（`model.js`、`labs.js`、`exercises.js`），格式與數位分冊第 5 到 8 章相同；入口是 `lower/labs.js`。練習題的答對紀錄與數位分冊共用 `ee.digital.exercises`（題目 id 全站唯一，`tests/lower-contracts.mjs` 會檢查不重複）。
+- 每章一個目錄 `lower/<章>/`（`model.js`、`labs.js`、`exercises.js`），格式與數位分冊第 5 到 8 章相同；一節需要兩個圖解時，`LABS` 的那一格改放陣列（例如 `inv1-reverse`）。入口是 `lower/labs.js`。練習題的答對紀錄與數位分冊共用 `ee.digital.exercises`（題目 id 全站唯一，`tests/lower-contracts.mjs` 會檢查不重複）。
 - 內容規則：依課程大綱用自己的話重寫，不放原講義的頁面、圖片或句子；例子的數字是為了說明而設計的。提到標準時只寫名稱與概念，限值以標準原文為準。
 - 測試：`tests/lower-models.mjs`（執行 `lower/tests/*.test.mjs`）、`tests/lower-contracts.mjs`（資料結構、圖解、練習、導覽入口、發布清單）、`tests/lower-smoke.mjs`（Chromium 逐節開啟）。
 - 課節 id 一經發布就不要改（學習進度與複習卡都以它為鍵）；兩個合約測試都把目前的 id 順序寫死。

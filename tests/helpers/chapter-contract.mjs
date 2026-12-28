@@ -136,7 +136,7 @@ export function checkExercises(groups, c, {seen = new Set(), every = true, perLe
   return count;
 }
 
-/** Parameter labs of one chapter: {lessonId: declaration | null}. */
+/** Parameter labs of one chapter: {lessonId: declaration | [declarations] | null}. */
 export async function checkLabs(labs, c, {min = 1} = {}) {
   const {sweepLab} = await import('../../digital/shared/param-lab.js');
   const ids = Array.from(c.lessons, l => l.id);
@@ -144,8 +144,8 @@ export async function checkLabs(labs, c, {min = 1} = {}) {
   for (const [lesson, lab] of Object.entries(labs)) {
     assert.ok(ids.includes(lesson), 'lab for unknown lesson ' + lesson);
     if (lab === null) continue;
-    assert.deepEqual(sweepLab(lab), [], lesson + ' lab');
-    count++;
+    assert.ok(!Array.isArray(lab) || lab.length >= 2, lesson + ' lists two or more labs, or declares one without a list');
+    for (const one of [lab].flat()) { assert.deepEqual(sweepLab(one), [], lesson + ' lab'); count++; }
   }
   assert.ok(count >= min, `${c.id} needs at least ${min} labs, found ${count}`);
   return count;

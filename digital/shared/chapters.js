@@ -1,5 +1,5 @@
 // 把「參數式圖解 + 練習題」的章節接到頁面上。數位分冊的新章節與下冊共用。
-// 每一章交出 LABS（課節 id → 圖解宣告或 null）、FEATURED（章節頁要並排的圖解）與 exercises。
+// 每一章交出 LABS（課節 id → 圖解宣告、宣告的陣列或 null）、FEATURED（章節頁要並排的圖解）與 exercises。
 import { renderParamLab } from './param-lab.js';
 import { practice, bindPractice, registerExercises } from './practice.js';
 
@@ -14,16 +14,16 @@ export function createChapters(chapters) {
   return {
     has: (lessonId) => Object.hasOwn(labs, lessonId),
     hasLab: (labId) => Object.hasOwn(featured, labId),
-    /** The lesson's lab (when it has one) followed by its exercises. */
+    /** The lesson's lab or labs (when it has any) followed by its exercises. */
     mountLesson(lessonId, host) {
       const wrap = document.createElement('div');
       wrap.className = 'dg-measure';
       host.appendChild(wrap);
-      if (labs[lessonId]) {
+      [labs[lessonId] || []].flat().forEach((lab, i) => {
         const stage = document.createElement('div');
         wrap.appendChild(stage);
-        renderParamLab(stage, lessonId, labs[lessonId]);
-      }
+        renderParamLab(stage, i ? `${lessonId}-${i + 1}` : lessonId, lab);
+      });
       const drill = practice(lessonId);
       if (drill) {
         wrap.insertAdjacentHTML('beforeend', drill);

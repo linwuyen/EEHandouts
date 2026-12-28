@@ -110,7 +110,7 @@ assert.match(r2.readings[105].paragraphs.join(' '),/22.93/);
       }
     }
   }
-  assert.equal(hooks,192,'scenario-first lesson count (update README when it changes)');
+  assert.equal(hooks,194,'scenario-first lesson count (update README when it changes)');
   for(const [name,course] of volumes)assert.ok(course.chapters.every(c=>c.lessons.every(l=>l.hook)),'every '+name+'-volume lesson is scenario-first');
   assert.ok(readme.includes('先動手再讀'),'README documents the scenario-first lessons');
   // Storyline: every chapter of every volume is one station with a problem and a result, and nothing else is listed.

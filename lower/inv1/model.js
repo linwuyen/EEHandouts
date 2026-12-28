@@ -202,3 +202,123 @@ export function pllSim({ fn, zeta, event = 'jump', jumpDeg = 30, dfHz = 1, pd = 
   const settled = lastOut < (ms - 5) / 1000;
   return { points, peakDeg, peakHz, settled, settleMs: lastOut * 1000, jitterDeg: (hi - lo) / 2, kp, ki };
 }
+
+/* ------------------------------------------------------------------ 05 補充：比例、PI 與比例諧振的對照 */
+
+/** 三種控制器追正弦命令的穩態誤差（相量法）。假設內迴路理想、負載電流已經前饋，
+ *  電壓迴路是「比例項在 fc 穿越的積分器」：誤差 ÷ 命令 = s ÷ (s + ωc·G(s))，s = jω。
+ *  PI 的積分轉折頻率是 fc/10；諧振項用 prGain 的同一組寫法，中心頻率 f0、增益 kr、寬度 fcBand。
+ *  回傳誤差比例（ratio）與相位（弧度）。 */
+export function trackingCompare({ fc, f, f0 = 60, kr = 100, fcBand = 0.5 }) {
+  const wc = TAU * fc, w = TAU * f, w0 = TAU * f0, wb = TAU * fcBand;
+  const error = (re, im) => {                 // G = re + j·im
+    const dRe = wc * re, dIm = w + wc * im;   // 分母 jω + ωc·G
+    return { ratio: w / Math.hypot(dRe, dIm), phase: Math.PI / 2 - Math.atan2(dIm, dRe) };
+  };
+  const dr = w0 * w0 - w * w, di = 2 * wb * w, n = 2 * kr * wb * w, den = dr * dr + di * di;
+  return { p: error(1, 0), pi: error(1, -wc / 10 / w), pr: error(1 + n * di / den, n * dr / den) };
+}
+
+/* ------------------------------------------------------------------ 09 換方向 */
+
+export const FRONT = { vRms: 220, hz: 60, l: 3e-3, r: 0.1, vdc: 400, c: 1e-3, ovp: 450, iMax: 25 };
+
+/** 功率突然少了 dp（或突然送回來）之後，直流鏈從 v0 升到 v1 要多久（秒），能量守恆。 */
+export const busRiseTime = ({ c, v0, v1, dp }) => c * (v1 * v1 - v0 * v0) / (2 * dp);
+
+/** 雙迴路平均模型：市電 — 電感 — H 橋 — 直流鏈電容 — 後級。
+ *  before / after 是後級的功率（W）：正是用電，負是送回來。t = 0 時從 before 換成 after。
+ *  模型內部以「從電網吸進來」的電流為正；回傳的 gridP 依本章約定，送往電網為正。
+ *  電流迴路：1 kHz 穿越的比例諧振，加電網電壓前饋，算出的電壓晚一拍生效。電壓迴路：PI，比例項在 busHz 穿越。 */
+export function reverseRun({ busHz = 8, before = 1000, after = -1000, canReturn = true, feedforward = false }) {
+  const { vRms, hz, l, r, vdc, c, ovp, iMax } = FRONT, w = TAU * hz, peak = vRms * Math.SQRT2;
+  const ts = 5e-5, sub = 5, h = ts / sub, pre = 12 / hz, end = 0.4;
+  const kp = TAU * 1000 * l, kr = kp * 200, kv = TAU * busHz * c * vdc / vRms, kvi = kv * TAU * busHz / 4;
+  const steps = Math.round((pre + end) / ts), at = Math.round(pre / ts), tail = Math.round(6 / hz / ts);
+  let i = 0, bus = vdc, integ = feedforward ? 0 : before / vRms, x1 = 0, x2 = 0, vc = 0, trip = null;
+  let busMax = 0, busMin = Infinity, sumP = 0, s1 = 0, c1 = 0, s3 = 0, c3 = 0;
+  const points = [];
+  for (let n = 0; n < steps; n++) {
+    const t = n * ts, load = n < at ? before : after, a = w * t, vg = peak * Math.sin(a);
+    const ev = vdc - bus, lo = canReturn ? -iMax : 0;
+    const want = kv * ev + integ + (feedforward ? load / vRms : 0);
+    if (!((want > iMax && ev > 0) || (want < lo && ev < 0))) integ += kvi * ev * ts;
+    const amp = Math.max(lo, Math.min(iMax, want));
+    const e = amp * Math.SQRT2 * Math.sin(a) - i;
+    x1 += (kr * e - w * x2) * ts; x2 += w * x1 * ts;
+    if (n >= at) { busMax = Math.max(busMax, bus); busMin = Math.min(busMin, bus); }
+    if (n % 10 === 0) points.push([(t - pre) * 1000, bus, i]);
+    if (n >= steps - tail) {
+      sumP += vg * i;
+      s1 += i * Math.sin(a); c1 += i * Math.cos(a); s3 += i * Math.sin(3 * a); c3 += i * Math.cos(3 * a);
+    }
+    if (bus > ovp) { trip = t - pre; points.push([trip * 1000, bus, i]); break; } // 保護動作：關閉開關，之後不再計算
+    const next = Math.max(-bus, Math.min(bus, vg - kp * e - x1));
+    for (let k = 0; k < sub; k++) {
+      i += (peak * Math.sin(w * (t + (k + 0.5) * h)) - vc - r * i) / l * h;
+      bus = Math.max(1, bus + (vc * i - load) / (c * bus) * h);
+    }
+    vc = next;
+  }
+  const one = Math.hypot(s1, c1);
+  return { points, trip, busMax, busMin, gridP: trip === null ? -sumP / tail : 0, third: trip === null && one > 1 ? Math.hypot(s3, c3) / one : 0 };
+}
+
+/** 開機過程的直流鏈電壓。order：'right' 照順序；'bypass' 電容沒充飽就短接充電電阻；
+ *  'pll' 還沒鎖相就打開開關（與電網差 slipDeg 度）；'load' 充電電阻還在路上就接 load 瓦的負載。
+ *  打開開關之前是二極體整流：電流只能往電容流，經過電感與充電電阻。打開之後用電壓目標的斜坡表示。 */
+export function startupRun({ order = 'right', rCharge = 47, slipDeg = 60, load = 1000 }) {
+  const { vRms, hz, l, vdc, c } = FRONT, peak = vRms * Math.SQRT2, w = TAU * hz, h = 2e-5, end = 2;
+  const early = 5.25 / hz;                     // 第六個週期的電壓峰值，電容還沒充飽
+  let v = 0, i = 0, chargePeak = 0, bypassPeak = 0, ready = null, onAt = null, closeAt = order === 'bypass' ? early : Infinity, low = Infinity;
+  const points = [];
+  for (let k = 0; k <= Math.round(end / h); k++) {
+    const t = k * h;
+    if (k % 100 === 0) points.push([t * 1000, v]);
+    if (ready === null && v >= 0.95 * peak) {
+      ready = t;
+      // 充飽後：等鎖相 0.1 秒，短接電阻，再過 0.05 秒才打開開關。沒等鎖相的做法是充飽就短接、打開。
+      if (order === 'right') { closeAt = t + 0.1; onAt = t + 0.15; }
+      if (order === 'pll') { closeAt = t; onAt = t + 0.05; }
+    }
+    if (onAt !== null && t >= onAt) break;
+    const closed = t >= closeAt, draw = order === 'load' && t >= early ? load / Math.max(v, 50) : 0;
+    i = Math.max(0, i + (Math.abs(peak * Math.sin(w * t)) - v - (closed ? 0.1 : rCharge) * i) / l * h);
+    v = Math.max(0, v + (i - draw) / c * h);
+    if (closed) bypassPeak = Math.max(bypassPeak, i); else chargePeak = Math.max(chargePeak, i);
+    if (t > early) low = Math.min(low, v);
+  }
+  let loadAt = null, slope = 0;
+  if (order === 'pll') {
+    slope = 2 * peak * Math.abs(Math.sin(rad(slipDeg) / 2)) / l;   // 橋與電網的電壓差，最壞瞬間 ÷ L
+    points.push([onAt * 1000, v], [end * 1000, v]);
+  } else if (order === 'right') {
+    const top = onAt + 0.3; loadAt = top + 0.1;
+    points.push([onAt * 1000, v], [top * 1000, vdc], [loadAt * 1000, vdc]);
+    for (let t = loadAt; t <= end; t += 0.001) points.push([t * 1000, vdc - dcLinkWave({ power: load, c, vdc, f: hz, t })]);
+  }
+  return { points, chargePeak, bypassPeak, ready, onAt, loadAt, early, slope, low, final: order === 'right' ? vdc : v };
+}
+
+/* ------------------------------------------------------------------ 10 看波形找原因 */
+
+/** 有問題的電流，一個週期。x 是 0 到 1，正常峰值為 1；k 是嚴重程度（1 為預設）。 */
+export function faultyCurrent(kind, x, k = 1) {
+  const a = TAU * x, s = Math.sin(a);
+  if (kind === 'clip') { const top = 1 - 0.22 * k; return Math.max(-top, Math.min(top, s)); }
+  if (kind === 'bus') return s + 0.12 * k * (Math.cos(a) - Math.cos(3 * a));   // sin a × (1 + 0.24k·sin 2a)
+  if (kind === 'late') return Math.sin(a - rad(25 * k));
+  if (kind === 'dead') { const d = 0.15 * k; return Math.sign(s) * Math.max(0, Math.abs(s) - d); }
+  if (kind === 'offset') return s + 0.2 * k;
+  if (kind === 'ring') return s + 0.1 * k * Math.sin(21 * a);
+  return s;
+}
+/** 從一個週期的波形量出幾個數字：平均值、基波落後角、三次與二十一次諧波比例、過零平台寬度。 */
+export function measureCurrent(wave, n = 2520) {
+  const sum = (order, fn) => { let r = 0; for (let j = 0; j < n; j++) r += wave((j + 0.5) / n) * fn(order * TAU * (j + 0.5) / n); return 2 * r / n; };
+  const s1 = sum(1, Math.sin), c1 = sum(1, Math.cos), one = Math.hypot(s1, c1);
+  const part = (order) => Math.hypot(sum(order, Math.sin), sum(order, Math.cos)) / one;
+  let mean = 0, flat = 0, max = -Infinity, min = Infinity;
+  for (let j = 0; j < n; j++) { const y = wave((j + 0.5) / n); mean += y / n; if (Math.abs(y) < 1e-9) flat++; max = Math.max(max, y); min = Math.min(min, y); }
+  return { mean, lagDeg: -deg(Math.atan2(c1, s1)), third: part(3), high: part(21), flatDeg: flat / n * 180, max, min };
+}
