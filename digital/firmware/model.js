@@ -96,3 +96,65 @@ export function tornRead({ before, after, first = 'high' }) {
   const a = splitWords(before), b = splitWords(after);
   return first === 'high' ? joinWords(a.high, b.low) : joinWords(b.high, a.low);
 }
+
+/* ---------- 09 把 Buck 韌體從頭串到尾 ---------- */
+// buck/buck_firmware.c 的同一套邏輯與同一份劇本，給互動圖解用；測試會編譯 C 版並逐毫秒比對。改一邊就要改另一邊。
+export const BUCK = {
+  tsUs: 50, ticksPerMs: 20, vSet: 12, rampVPerMs: 0.6, iLimit: 10, iTrip: 15, vTrip: 14,
+  vinOk: 40, vinOkMs: 10, vinLow: 36, voutLow: 9.6, voutLowMs: 5, dutyMax: 0.9, kpV: 1.9, kiV: 0.03, kpI: 2.8,
+  L: 220e-6, C: 1000e-6, dcr: 0.05, endMs: 200, loadMs: 70, shortMs: 100, shortEndMs: 130, clearMs: 150,
+};
+// ramp / limit / check / latch 設成 false，就是把那一段從韌體拿掉。
+export function buckRun({ ramp = true, limit = true, check = true, latch = true } = {}) {
+  const B = BUCK, dt = B.tsUs * 1e-6 / 10;
+  const iLimit = limit ? B.iLimit : 1000, rampStep = ramp ? B.rampVPerMs : 100;
+  const vinOk = check ? B.vinOk : -1, vinOkMs = check ? B.vinOkMs : 1;
+  const adc = (x, full) => Math.floor(Math.min(4095, Math.max(0, x / full * 4096))) * full / 4096;
+  let vin = 0, il = 0, vout = 0, duty = 0;                                  // 功率級
+  let state = 'OFF', fault = null, allowed = false, vref = 0, integ = 0, okMs = 0, lowMs = 0;
+  const enter = (next) => { allowed = next === 'RAMP' || next === 'RUN'; state = next; };
+  const samples = [], events = [], faults = [];
+  let peak = 0, startPeak = 0, retries = 0, peakBucket = 0, vBefore = 0, vDip = Infinity;
+  const trip = (name) => { fault = name; faults.push(name); };
+  for (let k = 0; k <= B.endMs * B.ticksPerMs; k++) {
+    const ms = k / B.ticksPerMs, shorted = ms >= B.shortMs && ms < B.shortEndMs;
+    vin = Math.min(48, 48 * ms / 20);
+    const load = shorted ? 0.05 : ms >= B.loadMs ? 2 : 6, was = state;
+    // 控制中斷
+    const mVin = adc(vin, 80), mV = adc(vout, 20), mI = adc(il, 25);
+    if (!fault) { if (mI > B.iTrip) trip('OC'); else if (mV > B.vTrip) trip('OV'); }
+    if (fault || !allowed) { duty = 0; integ = 0; }
+    else {
+      const ev = vref - mV;
+      let iref = B.kpV * ev + integ;
+      if (iref > iLimit) iref = iLimit; else if (iref < 0) iref = 0; else integ += B.kiV * ev;
+      duty = Math.min(B.dutyMax, Math.max(0, (mV + B.kpI * (iref - mI)) / Math.max(1, mVin)));
+    }
+    // 慢速工作：第 20、40… 次中斷之後
+    if ((k + 1) % B.ticksPerMs === 0) {
+      if (allowed && mVin < B.vinLow && !fault) trip('VIN');
+      if (fault) enter('FAULT'); else if (ms < 5) enter('OFF');
+      if (state === 'OFF') { if (ms >= 5) { okMs = 0; enter('CHECK'); } }
+      else if (state === 'CHECK') { okMs = mVin > vinOk ? okMs + 1 : 0; if (okMs >= vinOkMs) { vref = mV; enter('RAMP'); if (shorted) retries++; } }
+      else if (state === 'RAMP') { vref = Math.fround(vref + Math.fround(rampStep)); if (vref >= B.vSet) { vref = B.vSet; lowMs = 0; enter('RUN'); } }
+      else if (state === 'RUN') { lowMs = mV < B.voutLow ? lowMs + 1 : 0; if (lowMs >= B.voutLowMs) { trip('SHORT'); enter('FAULT'); } }
+      else if (state === 'FAULT') { if (!latch || (ms >= B.clearMs && ms < B.clearMs + 1)) { fault = null; enter('OFF'); } }
+    }
+    if (state !== was) events.push({ ms, state, fault });
+    if (k % 10 === 0) { samples.push({ ms, vin, vout, il: Math.max(il, peakBucket), state, fault }); peakBucket = 0; }
+    for (let i = 0; i < 10; i++) {
+      il = Math.max(0, il + (vin * duty - vout - il * B.dcr) / B.L * dt);
+      vout += (il - vout / load) / B.C * dt;
+      if (il > peak) peak = il;
+      if (il > peakBucket) peakBucket = il;
+      if (ms < B.loadMs && il > startPeak) startPeak = il;
+    }
+    if (ms === B.loadMs - 1) vBefore = vout;
+    if (ms >= B.loadMs && ms < B.shortMs) vDip = Math.min(vDip, vout);
+  }
+  return { samples, events, faults, peak, startPeak, retries, vBefore, vDip, vEnd: vout, state };
+}
+// 緩升時，電容要的充電電流（A）：C × 每秒上升幾伏。
+export const rampCurrent = ({ C, vPerMs }) => C * vPerMs * 1000;
+// 滿刻度 full 的 12 位元 ADC，量到 value 時的整數。
+export const adcCount = (value, full, bits = 12) => Math.min(2 ** bits - 1, Math.floor(value / full * 2 ** bits));

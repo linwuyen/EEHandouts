@@ -132,8 +132,9 @@
         return '<div class="equation-row"><div class="equation-label">'+e(t.label)+'</div><div class="equation-math" data-tex="'+e(t.tex)+'"></div></div>';
       }).join('')+'<div class="equation-original"><span>無法載入數學排版，顯示文字版本：</span><div>'+s.tex.map(function(t){return e(t.label+'：'+(t.plain||t.tex))}).join('<br>')+'</div></div></div>':'';
       var table=s.table?'<div class="deep-table-wrap" tabindex="0"><table class="deep-table"><thead><tr>'+(s.table.head||[]).map(function(h){return '<th scope="col">'+e(h)+'</th>'}).join('')+'</tr></thead><tbody>'+(s.table.rows||[]).map(function(r){return '<tr>'+r.map(function(x){return '<td>'+e(x)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table></div>':'';
+      var code=(s.code||[]).map(function(c){return '<figure class="deep-code"><figcaption>'+e(c.label)+(c.file?' <a href="'+e(c.file)+'" download>下載完整檔案</a>':'')+'</figcaption><pre tabindex="0" aria-label="'+e(c.label)+'，可捲動"><code>'+e(c.text)+'</code></pre></figure>'}).join('');
       var detail=s.detail?'<details class="deep-detail"><summary>'+e(s.detail.q)+'</summary><p>'+e(s.detail.a)+'</p></details>':'';
-      return '<details class="deep-section" id="'+e(l.id)+'-s'+(i+1)+'"><summary><h3><span class="deep-n">'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</h3></summary>'+paras(s.paras)+fig+tex+table+paras(s.after)+detail+'</details>';
+      return '<details class="deep-section" id="'+e(l.id)+'-s'+(i+1)+'"><summary><h3><span class="deep-n">'+String(i+1).padStart(2,'0')+'</span>'+e(s.title)+'</h3></summary>'+paras(s.paras)+fig+tex+code+table+paras(s.after)+detail+'</details>';
     }).join('')+'</article>';
   }
   function typesetFormulas(){

@@ -2,6 +2,12 @@
 // 每一題計算題的答案都和這裡手寫的數字比對；每個互動圖解都掃過整個參數範圍。
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import * as m from '../firmware/model.js';
 import { LABS, FEATURED } from '../firmware/labs.js';
 import { exercises } from '../firmware/exercises.js';
@@ -121,6 +127,9 @@ test('exercise answers match hand calculation', () => {
     'dfw-regmap-encode': 1250,        // 12.5 ÷ 0.01
     'dfw-regmap-join': 199072,        // 3 × 65536 + 2464
     'dfw-regmap-torn': 131072,        // 2 × 65536 + 0
+    'dfw-whole-buck-adc': 2457,       // 12 ÷ 20 × 4096 = 2457.6
+    'dfw-whole-buck-ramp': 0.6,       // 1000 µF × 600 V/s
+    'dfw-whole-buck-short': 100,      // 5000 µs ÷ 50 µs
   };
   assert.deepEqual(Object.keys(answers).sort(), Object.keys(hand).sort(), 'every number exercise is hand-checked');
   for (const [id, value] of Object.entries(hand)) near(answers[id], value, 1e-6);
@@ -161,4 +170,89 @@ test('lab status follows the inputs', () => {
   assert.equal(run('dfw-regmap', { lsb: '0.001' }).status[0], 'bad');             // 230500 > 65535
   assert.equal(run('dfw-regmap', { value: -10 }).status[0], 'bad');
   assert.equal(run('dfw-regmap', { value: -10, kind: 's16' }).status[0], 'ok');
+});
+
+/* ---------- 09 完整的 Buck 韌體：C 程式、互動圖模型、課文三者要一致 ---------- */
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const cText = readFileSync(join(root, 'digital/firmware/buck/buck_firmware.c'), 'utf8').replace(/\r/g, '');
+const compiler = ['gcc', 'cc', 'clang'].find((c) => spawnSync(c, ['--version']).status === 0);
+// CI 一定要有編譯器；自己的電腦沒有的話，跳過需要編譯的三項。
+const needsCompiler = { skip: !compiler && !process.env.CI ? '這台電腦沒有 C 編譯器' : false };
+function runC(edit = (s) => s) {
+  assert.ok(compiler, 'a C compiler is needed');
+  const dir = mkdtempSync(join(tmpdir(), 'buck-')), src = join(dir, 'b.c'), exe = join(dir, 'b.exe');
+  try {
+    writeFileSync(src, edit(cText));
+    const built = spawnSync(compiler, ['-std=c99', '-Wall', '-Wextra', '-Werror', '-O2', '-o', exe, src], { encoding: 'utf8' });
+    assert.equal(built.status, 0, built.stderr);
+    const r = spawnSync(exe, [], { encoding: 'utf8' });
+    return { code: r.status, out: r.stdout.replace(/\r/g, '') };
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}
+const swap = (...pairs) => (s) => pairs.reduce((t, [a, b]) => { assert.ok(t.includes(a), 'C source has: ' + a); return t.replace(a, b); }, s);
+const FAULT_NAMES = { OC: 'OVERCURRENT', OV: 'OVERVOLTAGE', VIN: 'INPUT', SHORT: 'SHORT' };
+const NO = {
+  ramp: ['RAMP_V_PER_MS   0.6f', 'RAMP_V_PER_MS   100.0f'],
+  limit: ['I_LIMIT_A       10.0f', 'I_LIMIT_A       1000.0f'],
+  vin: ['VIN_OK_V        40.0f', 'VIN_OK_V        -1.0f'], ms: ['VIN_OK_MS       10', 'VIN_OK_MS       1'],
+  latch: ['if (g_cmd_clear) {', 'if (true) {'],
+};
+
+test('whole Buck firmware: the C program builds cleanly and passes its own script', needsCompiler, () => {
+  const { code, out } = runC();
+  assert.equal(code, 0, out);
+  assert.match(out, /\nPASS\n$/);
+});
+
+test('whole Buck firmware: the lab model follows the C program, with and without each part', needsCompiler, () => {
+  for (const [options, edits] of [[{}, []], [{ ramp: false }, [NO.ramp]], [{ limit: false }, [NO.limit]], [{ check: false }, [NO.vin, NO.ms]],
+    [{ latch: false }, [NO.latch]], [{ ramp: false, limit: false }, [NO.ramp, NO.limit]]]) {
+    const { out } = runC(swap(...edits)), model = m.buckRun(options), name = JSON.stringify(options);
+    const rows = out.split('\n').slice(1).filter((l) => /^ *\d/.test(l)).map((l) => l.trim().split(/\s+/));
+    const changes = rows.filter((r, i) => r[1] !== (i ? rows[i - 1][1] : 'OFF'));
+    assert.deepEqual(changes.map((r) => [Number(r[0]), r[1], r[5]]),
+      model.events.map((e) => [e.ms, e.state, e.fault ? FAULT_NAMES[e.fault] : '-']), name + ' state changes');
+    for (const r of rows) {
+      const s = model.samples.find((p) => p.ms === Number(r[0]));
+      if (s) { assert.equal(r[1], s.state, name + ' state at ' + r[0]); near(Number(r[3]), s.vout, 0.05); }
+    }
+    const [steady, dip, peak, end] = out.match(/steady.*/)[0].match(/[\d.]+/g).map(Number);
+    near(steady, model.vBefore, 0.02); near(dip, model.vDip, 0.02); near(peak, model.peak, 0.1); near(end, model.vEnd, 0.02);
+  }
+});
+
+test('whole Buck firmware: the program notices when a protection is taken out', needsCompiler, () => {
+  assert.equal(runC(swap(NO.limit)).code, 1);
+  assert.equal(runC(swap(NO.ramp, NO.limit)).code, 1);      // 課文「動手試」的改法
+  assert.equal(runC(swap(NO.latch)).code, 1);
+});
+
+test('whole Buck firmware: numbers quoted in the lesson, and its code is the file', () => {
+  const full = m.buckRun(), noRamp = m.buckRun({ ramp: false }), noLimit = m.buckRun({ limit: false });
+  near(full.startPeak, 3.0, 0.05); near(full.peak, 9.8, 0.05); near(full.vDip, 10.5, 0.05);
+  near(noRamp.startPeak, 9.8, 0.05); near(noLimit.peak, 15.8, 0.05);
+  near(m.buckRun({ ramp: false, limit: false }).startPeak, 17.8, 0.05);
+  assert.deepEqual(full.faults, ['SHORT']); assert.deepEqual(noLimit.faults, ['OC']);
+  assert.equal(m.buckRun({ check: false }).faults[0], 'VIN');
+  assert.deepEqual([full.retries, m.buckRun({ latch: false }).retries], [0, 1]);
+  near(12.1 / 48, 0.252, 1e-3); near(0.1 / m.BUCK.kpI, 0.036, 1e-3);
+  const window = { EE_DATA: { chapters: [] }, EE_MATH: {} };
+  runInNewContext(readFileSync(join(root, 'digital-firmware-data.js'), 'utf8'), { window });
+  const blocks = window.EE_DATA.chapters[0].lessons.find((l) => l.id === 'dfw-whole-buck').sections.flatMap((s) => s.code || []);
+  const excerpts = blocks.filter((b) => !b.file && !b.text.startsWith('time_ms'));
+  assert.equal(excerpts.length, 6);
+  for (const b of excerpts) assert.ok(cText.includes(b.text), 'lesson excerpt matches the C file: ' + b.label);
+  if (compiler) { const { out } = runC(); for (const line of blocks.find((b) => b.text.startsWith('time_ms')).text.split('\n')) assert.ok(out.includes(line), 'quoted output: ' + line); }
+});
+
+test('whole Buck lab: which part protects against what', () => {
+  const lab = LABS['dfw-whole-buck'], run = (extra) => lab.compute({ ...defaults(lab), ...extra });
+  assert.equal(run({}).status[0], 'ok');
+  assert.match(run({ ramp: 'off' }).status[1], /靠電流限制擋住/);
+  assert.match(run({ limit: 'off' }).status[1], /只剩過流保護/);
+  assert.match(run({ ramp: 'off', limit: 'off' }).status[1], /開不起來/);
+  assert.match(run({ check: 'off' }).status[1], /輸入太低/);
+  assert.match(run({ latch: 'off' }).status[1], /重新送電 1 次/);
+  assert.equal(run({ ms: 0 }).readouts[0][1], '關機');
+  assert.equal(run({ ms: 110 }).readouts[0][1], '故障（輸出短路）');
 });

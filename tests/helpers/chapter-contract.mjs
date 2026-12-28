@@ -59,8 +59,9 @@ export function checkChapter(c, MATH, {diagrams = {}, minSections = 3} = {}) {
         assert.ok(Array.isArray(s.table.head) && s.table.head.length >= 2 && Array.isArray(s.table.rows) && s.table.rows.length, `${l.id} table`);
         for (const row of s.table.rows) assert.equal(row.length, s.table.head.length, `${l.id} table row width`);
       }
+      for (const b of s.code || []) assert.ok(b.label && typeof b.text === 'string' && b.text.trim(), `${l.id} code block needs label/text`);
       if (s.detail) assert.ok(s.detail.q && s.detail.a, `${l.id} detail`);
-      for (const k of Object.keys(s)) assert.ok(['title', 'paras', 'diagram', 'tex', 'table', 'detail', 'after'].includes(k), `${l.id} unknown section field ${k}`);
+      for (const k of Object.keys(s)) assert.ok(['title', 'paras', 'diagram', 'tex', 'table', 'detail', 'after', 'code'].includes(k), `${l.id} unknown section field ${k}`);
     }
     for (const k of Object.keys(l)) assert.ok(['id', 'title', 'pages', 'lead', 'explain', 'formula', 'example', 'points', 'trap', 'quiz', 'sections', 'open', 'hook'].includes(k), `${l.id} unknown lesson field ${k}`);
     if (l.open !== undefined) checkOpen(l);

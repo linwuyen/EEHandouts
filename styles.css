@@ -24,6 +24,7 @@ html[data-theme="dark"]{color-scheme:dark;--bg:#0b1220;--paper:#121e30;--paper-2
 .slide-card-links a{font-size:calc(11px*var(--fs));color:var(--accent);font-weight:800;line-height:1.6}
 .slide-card-links .slide-lesson-link{color:var(--muted)}
 .slide-card-links a:hover{text-decoration:underline}
+.deep-code{margin:16px 0}.deep-code figcaption{font-size:calc(13px*var(--fs));color:var(--muted);margin-bottom:6px}.deep-code figcaption a{color:var(--accent);text-decoration:underline;margin-left:8px}.deep-code pre{margin:0;max-width:100%;overflow-x:auto;background:var(--paper-2);border:1px solid var(--line);border-radius:10px;padding:14px;color:var(--text);font:calc(13px*var(--fs))/1.65 Consolas,Menlo,'Liberation Mono','Noto Sans TC',monospace;white-space:pre;tab-size:4}
 .slide-transcript{font-family:'Noto Sans TC',system-ui,sans-serif;font-size:calc(13px*var(--fs));line-height:1.9;color:var(--text);background:var(--paper-2);border:1px solid var(--line);padding:18px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;max-height:680px;overflow-y:auto}
 .source-pdf-panel{border:1px solid var(--line);background:var(--paper);border-radius:18px;margin-bottom:18px;overflow:hidden}
 .source-pdf-top{display:flex;gap:14px;align-items:center;justify-content:space-between;padding:20px 24px}

@@ -1,9 +1,24 @@
 // 韌體工程章的互動圖解。畫面由 digital/shared/param-lab.js 產生；數字全部由 model.js 計算，都是教學虛構。
-import { FW, COST, SPIKE, paramPass, passChance, isrWindow, isrBudget, stackWorst, stackMargin, mutationModel, encodeReg, splitWords } from './model.js';
+import { FW, COST, SPIKE, paramPass, passChance, isrWindow, isrBudget, stackWorst, stackMargin, mutationModel, encodeReg, splitWords, BUCK, buckRun } from './model.js';
 
 const f = (n, d = 2) => n.toFixed(d).replace('-', '−');
 const range = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, k) => from + k * step);
 const hex = (n) => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+
+const BUCK_NOW = {
+  OFF: ['關機', '量測、檢查保護，PWM 保持關閉', '等開機命令'],
+  CHECK: ['檢查輸入', '量測、檢查保護，PWM 保持關閉', '數輸入電壓連續正常了幾毫秒'],
+  RAMP: ['緩升', '量測、保護、兩個迴路、更新 PWM', '每 1 ms 把目標往上加一點'],
+  RUN: ['穩定輸出', '量測、保護、兩個迴路、更新 PWM', '看輸出是不是一直太低'],
+  FAULT: ['故障', '量測，PWM 保持關閉', '等人清除故障'],
+};
+const BUCK_FAULT = { OC: '過電流', OV: '過電壓', VIN: '輸入太低', SHORT: '輸出短路' };
+const buckCache = new Map();
+const buckOf = (v) => {
+  const key = [v.ramp, v.limit, v.check, v.latch].join();
+  if (!buckCache.has(key)) buckCache.set(key, buckRun({ ramp: v.ramp === 'on', limit: v.limit === 'on', check: v.check === 'on', latch: v.latch === 'on' }));
+  return buckCache.get(key);
+};
 
 export const LABS = {
   'dfw-param-pass': {
@@ -234,6 +249,54 @@ export const LABS = {
             { label: '應該讀回的值', points: [[-400, -400], [700, 700]], tone: 'mute', dashed: true },
           ],
           markers: [{ x: v.value, y: Math.max(-400, Math.min(700, r.wrappedValue)), tone: r.inRange ? 'main' : 'warn' }],
+        },
+      };
+    },
+  },
+
+  'dfw-whole-buck': {
+    kicker: 'LAB · 一支完整的韌體',
+    title: '拿掉一段，看是哪一段在保護你',
+    intro: `48 V 降成 12 V 的 Buck。劇本固定：5 ms 下令開機，${BUCK.loadMs} ms 負載從 2 A 加到 6 A，${BUCK.shortMs} 到 ${BUCK.shortEndMs} ms 輸出短路，${BUCK.clearMs} ms 有人清除故障。拖動時間看每一層在做什麼，再試著拿掉其中一段。簡化模型：開關動作已經平均掉，數字都是教學虛構。`,
+    knobs: [['ms', '看哪一個時刻', 0, BUCK.endMs, 1, 35, 'ms']],
+    choices: [
+      ['ramp', '緩升', [['on', '有'], ['off', '拿掉']]],
+      ['limit', '電流限制', [['on', '有'], ['off', '拿掉']]],
+      ['check', '開機前檢查輸入', [['on', '有'], ['off', '拿掉']]],
+      ['latch', '故障鎖住，等人清除', [['on', '有'], ['off', '拿掉']]],
+    ],
+    compute(v) {
+      const r = buckOf(v), s = r.samples[Math.min(r.samples.length - 1, Math.round(v.ms * 2))], now = BUCK_NOW[s.state];
+      const missing = [v.ramp, v.limit, v.check, v.latch].filter((x) => x === 'off').length;
+      const notes = [];
+      if (r.faults[0] === 'VIN') notes.push('輸入還沒升上來就開機，馬上因為輸入太低跳故障。');
+      if (r.startPeak > BUCK.iTrip) notes.push(`開機時電流衝到 ${f(r.startPeak, 1)} A，超過 ${BUCK.iTrip} A 的保護門檻，${v.latch === 'on' ? '電源開不起來' : '電源一再跳機'}。`);
+      else if (v.ramp === 'off' && r.startPeak > 9) notes.push(`開機電流衝到 ${f(r.startPeak, 1)} A，靠電流限制擋住才沒有跳機。`);
+      else if (v.ramp === 'off') notes.push('沒有緩升，清除故障後再開機，電流同樣會一下子衝上去。');
+      if (v.limit === 'off' && r.peak <= BUCK.iTrip) notes.push('短路時電源沒在運轉，所以這次看不出少了電流限制的後果。');
+      else if (v.limit === 'off' && r.startPeak <= BUCK.iTrip) notes.push(`碰到短路或突然開機時沒有限制擋著，電流最高衝到 ${f(r.peak, 1)} A，只剩過流保護這最後一道。`);
+      if (v.latch === 'off') notes.push(`故障沒有鎖住，短路還在就自己重新送電 ${r.retries} 次。`);
+      const status = missing === 0
+        ? ['ok', `四段都在：開機電流最多 ${f(r.startPeak, 1)} A；短路時電流被限制在 ${f(r.peak, 1)} A，5 ms 後判定短路並關機，等人清除才重新開機。`]
+        : ['bad', notes.join('')];
+      return {
+        readouts: [
+          ['現在的狀態', now[0] + (s.fault ? `（${BUCK_FAULT[s.fault]}）` : '')],
+          ['控制中斷（每 50 µs）', now[1]],
+          ['慢速工作（每 1 ms）', now[2]],
+          ['輸出電壓', `${f(s.vout, 2)} V`],
+          ['電感電流', `${f(s.il, 2)} A`],
+          ['整段最大電流', `${f(r.peak, 1)} A`],
+        ],
+        status,
+        plot: {
+          xLabel: '時間（ms）', yLabel: '電壓（V）、電流（A）', x: [0, BUCK.endMs], y: [0, 20],
+          series: [
+            { label: '輸出電壓', points: r.samples.map((p) => [p.ms, p.vout]), tone: 'main' },
+            { label: '電感電流', points: r.samples.map((p) => [p.ms, p.il]), tone: 'alt' },
+          ],
+          hlines: [{ y: BUCK.iTrip, label: `過流保護 ${BUCK.iTrip} A` }],
+          vlines: [{ x: v.ms, label: now[0] }],
         },
       };
     },
