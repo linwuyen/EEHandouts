@@ -36,7 +36,7 @@ const expected = {
   dloop: ['dloop-cvccp', 'dloop-slow-trim', 'dloop-fixed-gain', 'dloop-limit-first', 'dloop-trip-chain', 'dloop-bus-runaway', 'dloop-deadtime', 'dloop-center-sample', 'dloop-carrier'],
   dsync: ['dsync-droop', 'dsync-close', 'dsync-pll', 'dsync-phase', 'dsync-multi', 'dsync-two-board', 'dsync-arb', 'dsync-sequence', 'dsync-ext-analog'],
   dseq: ['dseq-powerup', 'dseq-range', 'dseq-transition', 'dseq-heartbeat', 'dseq-ac-qualify', 'dseq-fault-pipeline', 'dseq-fmea'],
-  dfw: ['dfw-param-pass', 'dfw-isr-alive', 'dfw-isr-budget', 'dfw-crash', 'dfw-memory', 'dfw-toolchain', 'dfw-bypass', 'dfw-regmap']
+  dfw: ['dfw-param-pass', 'dfw-isr-alive', 'dfw-isr-budget', 'dfw-crash', 'dfw-memory', 'dfw-toolchain', 'dfw-bypass', 'dfw-regmap', 'dfw-whole-buck']
 };
 const icons = ['wave', 'magnet', 'pulse', 'chip', 'rectifier', 'triphase', 'signal'];
 const lessons = [];
@@ -66,7 +66,7 @@ for (const c of D.chapters) {
     }
   }
 }
-assert.equal(lessons.length, 77);
+assert.equal(lessons.length, 78);
 assert.equal(new Set(lessons.map(l => l.id)).size, lessons.length, 'lesson ids are unique');
 
 // Text fields are HTML-escaped on render, so markup or Markdown would show up literally.

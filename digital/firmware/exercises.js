@@ -1,6 +1,6 @@
 // 韌體工程章的練習題。數值都是教學虛構；digital/tests/firmware.test.mjs 以手算值獨立核對。
 // prompt / hint / explanation 只使用 <b> 標籤。
-import { paramPass, expectedCount, detectWorstMs, isrBudget, gapPct, shutdownUs, currentRise, stackWorst, stackMargin, mutationScore, bypassMask, bypassBits, encodeReg, joinWords, tornRead } from './model.js';
+import { paramPass, expectedCount, detectWorstMs, isrBudget, gapPct, shutdownUs, currentRise, stackWorst, stackMargin, mutationScore, bypassMask, bypassBits, encodeReg, joinWords, tornRead, BUCK, rampCurrent, adcCount } from './model.js';
 
 export const exercises = {
   'dfw-param-pass': [
@@ -219,6 +219,39 @@ export const exercises = {
         { text: '沿用原位址並修改比例，只把表的次版本加一', correct: false },
       ],
       explanation: '舊的上位機不會因為收到通知就自動更新。原位址的比例一改，它寫進來的數字就被放大或縮小十倍，而且兩邊都不會發現。',
+    },
+  ],
+  'dfw-whole-buck': [
+    {
+      id: 'dfw-whole-buck-adc', type: 'number', unit: '',
+      answer: adcCount(12, 20), tolerance: 1,
+      prompt: '輸出電壓的量測滿刻度是 <b>20 V</b>，ADC 是 <b>12 位元</b>（0 到 4095，一格是 20 ÷ 4096 V）。輸出剛好 <b>12 V</b> 時，程式讀到的整數是多少？',
+      hint: '先算 12 V 佔滿刻度的幾分之幾，再乘 4096，小數捨去。',
+      explanation: '12 ÷ 20 × 4096 = 2457.6，小數捨去是 2457。程式再乘回 20 ÷ 4096，得到 11.997 V。',
+    },
+    {
+      id: 'dfw-whole-buck-ramp', type: 'number', unit: 'A',
+      answer: rampCurrent({ C: BUCK.C, vPerMs: BUCK.rampVPerMs }), tolerance: 0.01,
+      prompt: '輸出電容 <b>1000 µF</b>，緩升每 1 ms 加 <b>0.6 V</b>。只算替電容充電，電感要多給多少電流？',
+      hint: '電流 = 電容 × 每秒上升幾伏。每 1 ms 加 0.6 V，就是每秒 600 V。',
+      explanation: '1000 µF × 600 V/s = 0.6 A。拿掉緩升後，電壓迴路會一次要到上限 10 A。',
+    },
+    {
+      id: 'dfw-whole-buck-short', type: 'number', unit: '次',
+      answer: BUCK.voutLowMs * BUCK.ticksPerMs, tolerance: 0.5,
+      prompt: '慢速工作要連續 <b>5 ms</b> 看到輸出太低，才判定短路。這段時間裡，每 <b>50 µs</b> 一次的控制中斷會進來幾次？',
+      hint: '先把 5 ms 換成 µs。',
+      explanation: '5000 ÷ 50 = 100 次。這 100 拍都由電流限制撐著，所以慢速工作可以從容判斷，不必搶快。',
+    },
+    {
+      id: 'dfw-whole-buck-port', type: 'choice',
+      prompt: '這支程式要從電腦搬到真的板子。下列哪一段<b>不需要</b>重寫？',
+      options: [
+        { text: '讀 ADC 與更新 PWM 的硬體介面', correct: false },
+        { text: '每 1 ms 決定下一個狀態的慢速工作', correct: true },
+        { text: '模擬電感與電容的功率級替身', correct: false },
+      ],
+      explanation: '狀態機只看電壓、命令與故障，不知道底下是哪一顆晶片。硬體介面要換成真的暫存器；功率級替身則整段拿掉，因為真的電路就在那裡。',
     },
   ],
 };

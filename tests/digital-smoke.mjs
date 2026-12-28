@@ -49,8 +49,8 @@ try {
   const lessons = await page.evaluate(() => window.EE_DATA.chapters.flatMap(c => c.lessons.map(l => ({
     c: c.id, id: l.id, diagrams: (l.sections || []).filter(s => s.diagram).length, interactive: window.EE_INTERACTIVE.has(l.id)
   }))));
-  await run('all 77 lessons: math, diagrams, deep sections and interactive mounts', async () => {
-    assert.equal(lessons.length, 77);
+  await run('all 78 lessons: math, diagrams, deep sections and interactive mounts', async () => {
+    assert.equal(lessons.length, 78);
     for (const l of lessons) {
       await go(page, `digital.html#lesson/${l.c}/${l.id}`);
       await page.waitForFunction(() => document.querySelectorAll('.equation-list').length > 0 && [...document.querySelectorAll('.equation-list')].every(x => x.classList.contains('math-ready') || x.dataset.mathError || x.dataset.mathStyleMissing), null, {timeout: 20000});
@@ -371,4 +371,4 @@ try {
   await browser.close();
 }
 if (failures.length) { console.error('FAILED', failures); process.exit(1); }
-console.log('DIGITAL BROWSER PASS: 77 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');
+console.log('DIGITAL BROWSER PASS: 78 lessons, PI/Bode and measurement labs, learning loop, search, navigation, dark theme, 390 px');
