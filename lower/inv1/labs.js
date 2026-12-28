@@ -4,11 +4,21 @@ import {
   rippleBipolar, rippleUnipolar, rippleMax, fundamentalGain, clippedHarmonic, requiredVdc,
   deadtimeError, deadtimeOutput, harmonicAmplitude, lcResonance, lcGain, toDb,
   gridPQ, inverterVoltage, dcLinkRipple, dcLinkWave, thirdFromVoltageLoop, pllSim,
+  trackingCompare, FRONT, reverseRun, startupRun, faultyCurrent, measureCurrent,
 } from './model.js';
 
 // 固定小數位；四捨五入後是零就不帶負號。
 const f = (n, d = 2) => { const s = n.toFixed(d); return Number(s) === 0 ? (0).toFixed(d) : s.replace('-', '−'); };
 const range = (n, fn) => Array.from({ length: n + 1 }, (_, k) => fn(k / n));
+// 電流波形的六種問題。題目用 wave 的順序，判斷按鈕用這裡的順序，兩者刻意不同。
+const FAULTS = {
+  clip: ['直流電壓不夠', '頂部被壓平，左右仍然對稱', '看直流鏈漣波的谷底，算調變指數有沒有超過 1'],
+  bus: ['電壓迴路太快', '波形往一邊歪，頂點偏離中央', '把電壓迴路的頻寬降一半，看三次諧波是否也大約少一半'],
+  late: ['角度沒有對準', '形狀漂亮，但整條晚了', '比對電壓與電流的過零時間差，再查鎖相與量測延遲'],
+  dead: ['死區沒有補償', '過零附近停住一小段', '把死區時間改短一點點（仍要在元件允許範圍內），看平台是否跟著變窄'],
+  offset: ['電流零點偏移', '整條往上移，正負不一樣高', '開關全部關閉時讀電流，應該要是零'],
+  ring: ['電流迴路在振盪', '疊著固定頻率的小波', '把電流迴路的增益降三成，看小波是否變小'],
+};
 const RATED_PEAK = 2000 / 220 * Math.SQRT2; // 2 kW、220 V 的電流峰值，約 12.9 A
 
 export const LABS = {
@@ -181,7 +191,40 @@ export const LABS = {
     },
   },
   /* ---------------------------------------------------------------- 05 */
-  'inv1-voltage-loop': null,
+  'inv1-voltage-loop': {
+    kicker: 'LAB · 三種控制器',
+    title: '同樣的頻寬，PI 和比例諧振差多少',
+    intro: '命令是 220 V（峰值 311 V）的正弦波，圖是「命令減輸出」剩下的誤差電壓，越貼近零越好。三種控制器的比例項都在同一個頻率穿越；PI 的積分轉折頻率是穿越頻率的十分之一；諧振項 Kr = 100、寬度 ±0.5 Hz。假設內迴路理想、負載電流已經前饋，只看已經穩定之後的誤差，不檢查穩定度。',
+    knobs: [
+      ['fc', '穿越頻率 fc', 200, 1500, 50, 600, 'Hz'],
+      ['f', '命令的頻率', 55, 65, 0.5, 60, 'Hz'],
+    ],
+    choices: [['f0', '諧振項的中心頻率', [['fixed', '固定在 60 Hz'], ['follow', '跟著命令頻率走']]]],
+    compute(v) {
+      const peak = 220 * Math.SQRT2;
+      const r = trackingCompare({ fc: v.fc, f: v.f, f0: v.f0 === 'follow' ? v.f : 60 });
+      const wave = (e) => range(160, (x) => [40 * x, peak * e.ratio * Math.sin(2 * Math.PI * v.f * 0.04 * x + e.phase)]);
+      const [p, pi, pr] = [r.p, r.pi, r.pr].map((e) => e.ratio * peak);
+      return {
+        readouts: [
+          ['只有比例：誤差峰值', `${f(p, 1)} V`],
+          ['PI：誤差峰值', `${f(pi, 1)} V`],
+          ['比例諧振：誤差峰值', `${f(pr, 1)} V`],
+          ['PI 是比例諧振的幾倍', `${f(pi / pr, 0)} 倍`],
+        ],
+        status: Math.abs(v.f - 60) > 0.75 && v.f0 === 'fixed' ? ['bad', `命令是 ${f(v.f, 1)} Hz，諧振項卻停在 60 Hz：比例諧振的誤差變成 ${f(pr, 1)} V，已經離開增益最高的位置。改成「跟著命令頻率走」再看一次。`]
+          : ['ok', `PI 還剩 ${f(pi, 1)} V 的誤差，等再久也不會消失；比例諧振只剩 ${f(pr, 1)} V。穿越頻率一樣，差別只在 ${f(v.f, 1)} Hz 這個頻率上的增益。`],
+        plot: {
+          xLabel: '時間（ms）', yLabel: '誤差電壓（V）', x: [0, 40], y: [-p * 1.6, p * 1.6],
+          series: [
+            { label: '只有比例', points: wave(r.p), tone: 'mute', dashed: true },
+            { label: 'PI', points: wave(r.pi), tone: 'alt' },
+            { label: '比例諧振', points: wave(r.pr), tone: 'main' },
+          ],
+        },
+      };
+    },
+  },
   /* ---------------------------------------------------------------- 06 */
   'inv1-grid': {
     kicker: 'LAB · 併網',
@@ -289,6 +332,114 @@ export const LABS = {
         plot: {
           xLabel: '時間（ms）', yLabel: '角度誤差（度）', x: [0, 300], y: [-top * 0.6, top],
           series: [{ label: '電網角度 − 估測角度', points: s.points, tone: 'main' }],
+        },
+      };
+    },
+  },
+  /* ---------------------------------------------------------------- 09 */
+  'inv1-reverse': [{
+    kicker: 'LAB · 換方向',
+    title: '負載突然把能量送回來，直流鏈撐得住嗎',
+    intro: '220 V、60 Hz 的電網，3 mH 電感，直流鏈 400 V、1000 µF。0 ms 之前後級在用電，0 ms 起改成送回同樣大小的功率。直流鏈超過 450 V 就保護關機，圖也停在那裡。這是把開關動作平均掉的教學模型。',
+    knobs: [
+      ['p', '後級的功率', 300, 1500, 100, 1000, 'W'],
+      ['fc', '電壓迴路穿越頻率', 4, 40, 1, 8, 'Hz'],
+    ],
+    choices: [
+      ['ff', '後級功率前饋', [['off', '沒有'], ['on', '有（量到就直接換算成電流命令）']]],
+      ['way', '前級', [['both', '能雙向'], ['in', '只能從電網吸電']]],
+    ],
+    compute(v) {
+      const s = reverseRun({ busHz: v.fc, before: v.p, after: -v.p, canReturn: v.way === 'both', feedforward: v.ff === 'on' });
+      const off = s.trip !== null, ms = off ? f(s.trip * 1000, 1) : '';
+      return {
+        readouts: [
+          ['直流鏈最高', off ? '超過 450 V，關機' : `${f(s.busMax, 0)} V`],
+          ['多久關機', off ? `${ms} ms` : '沒有關機'],
+          ['最後的電網功率（送出為正）', off ? '已關機' : `${f(s.gridP, 0)} W`],
+          ['三次諧波 ÷ 基波', off ? '已關機' : `${f(s.third * 100, 1)} %`],
+        ],
+        status: off && v.way === 'in' ? ['bad', `前級不能把電流反過來，送回來的能量只能留在電容裡，${ms} ms 後超過 450 V。調快電壓迴路或加前饋都救不了，要換成能雙向的前級，或把能量燒在煞車電阻上。`]
+          : off ? ['bad', `電壓迴路還沒把電流反過來，直流鏈就先超過 450 V，只花了 ${ms} ms。可以把迴路調快，但先打開前饋看看差多少。`]
+          : s.third > 0.05 ? ['bad', `撐住了，最高 ${f(s.busMax, 0)} V。但電壓迴路太快，把二倍頻漣波帶進電流命令，三次諧波有 ${f(s.third * 100, 1)}%。`]
+          : v.ff === 'on' ? ['ok', `前饋先把電流命令換到新的方向，直流鏈最高只到 ${f(s.busMax, 0)} V。電壓迴路可以維持在 ${f(v.fc, 0)} Hz，三次諧波只有 ${f(s.third * 100, 1)}%。`]
+          : ['ok', `撐住了，最高 ${f(s.busMax, 0)} V，三次諧波 ${f(s.third * 100, 1)}%。把功率調大再看一次，這個餘裕很快就會用完。`],
+        plot: {
+          xLabel: '時間（ms，0 是換方向的瞬間）', yLabel: '直流鏈電壓（V）', x: [-100, 250], y: [360, 480],
+          series: [{ label: '直流鏈電壓', points: s.points.filter((q) => q[0] >= -100 && q[0] <= 250).map((q) => [q[0], q[1]]), tone: 'main' }],
+          markers: off ? [{ x: s.trip * 1000, y: FRONT.ovp, label: '關機', tone: 'warn' }] : [],
+          hlines: [{ y: FRONT.ovp, label: '保護 450 V' }],
+          vlines: [{ x: 0 }],
+        },
+      };
+    },
+  }, {
+    kicker: 'LAB · 開機順序',
+    title: '少等一步，哪裡先出事',
+    intro: '同一台前級的開機過程，圖是直流鏈電壓。照順序是：經電阻充電、鎖相、短接充電電阻、打開開關（電流命令從零開始）、升壓、接負載。選一種做錯的順序，看哪個數字先失控。過電流保護設在 30 A。',
+    knobs: [
+      ['r', '充電電阻', 20, 100, 1, 47, 'Ω'],
+      ['p', '負載', 300, 1500, 100, 1000, 'W'],
+      ['deg', '沒鎖相時，角度差多少', 10, 180, 10, 60, '度'],
+    ],
+    choices: [['order', '開機順序', [['right', '照順序'], ['bypass', '還沒充飽就短接電阻'], ['pll', '還沒鎖相就打開開關'], ['load', '電阻還在路上就接負載']]]],
+    compute(v) {
+      const s = startupRun({ order: v.order, rCharge: v.r, slipDeg: v.deg, load: v.p });
+      const perMs = s.slope / 1000, reach = s.slope ? 30 / s.slope * 1e6 : 0;
+      const at = (t) => t * 1000;
+      return {
+        readouts: [
+          ['充電電流最大值', `${f(s.chargePeak, 1)} A`],
+          ['短接電阻後的最大電流', v.order === 'load' ? '還沒短接' : `${f(s.bypassPeak, 1)} A`],
+          ['打開開關後電流上升多快', v.order === 'right' ? '受控，從零開始' : v.order === 'pll' ? `每毫秒 ${f(perMs, 0)} A` : '還沒打開'],
+          ['最後的直流鏈電壓', `${f(s.final, 0)} V`],
+        ],
+        status: v.order === 'right' ? ['ok', `每一步都等前一步完成。充電電流被電阻限制在 ${f(s.chargePeak, 1)} A，短接時電容已經快滿，只多出 ${f(s.bypassPeak, 1)} A。電阻越大，充電電流越小，但要等越久。`]
+          : v.order === 'bypass' ? (s.bypassPeak > 30
+            ? ['bad', `電容還差一大截就把電阻短接，電流一下衝到 ${f(s.bypassPeak, 0)} A，只剩電感與線路在擋。這時開關還沒動作，韌體的過電流保護幫不上忙，因為電流走的是二極體。`]
+            : ['idle', `這次只衝到 ${f(s.bypassPeak, 0)} A，因為電阻小、電容已經充了不少。不要靠運氣：要量到電壓夠高才短接。把充電電阻調大再看一次。`])
+          : v.order === 'pll' ? ['bad', `橋輸出的電壓和電網差了 ${f(v.deg, 0)} 度，最壞的瞬間電感上的壓差讓電流每毫秒上升 ${f(perMs, 0)} A，約 ${f(reach, 0)} µs 就到 30 A。圖上看不出直流鏈有事，因為開關一打開就跳脫了。`]
+          : s.low < 100 ? ['bad', `電阻限制了能送進來的功率，負載卻一直要 ${f(v.p, 0)} W：電壓往下掉，負載就抽更大的電流，越掉越快，最後垮掉。充電電阻也會一直發熱，可能燒壞。`]
+          : ['idle', `負載不大，電阻也小，直流鏈勉強停在 ${f(s.final, 0)} V。但電流一直流過充電電阻，它不是為連續工作選的。把負載或電阻調大，就會垮下來。`],
+        plot: {
+          xLabel: '時間（ms）', yLabel: '直流鏈電壓（V）', x: [0, 2000], y: [0, 480],
+          series: [{ label: '直流鏈電壓', points: s.points, tone: 'main' }],
+          vlines: v.order === 'right' ? [{ x: at(s.onAt), label: '打開開關' }, { x: at(s.loadAt), label: '接負載' }]
+            : [{ x: at(v.order === 'pll' ? s.onAt : s.early), label: '錯在這裡' }],
+        },
+      };
+    },
+  }],
+  /* ---------------------------------------------------------------- 10 */
+  'inv1-waveform': {
+    kicker: 'LAB · 看波形找原因',
+    title: '這條電流是哪裡出問題',
+    intro: '灰色虛線是理想的電流，和電網電壓同相；實線是量到的電流。先說出形狀哪裡不對，再看下面量到的數字，最後按下你的判斷。波形是示意，峰值以正常電流為 1。',
+    knobs: [['k', '嚴重程度', 0.5, 1.5, 0.1, 1, '倍']],
+    choices: [
+      ['wave', '波形', [['dead', '第 1 條'], ['offset', '第 2 條'], ['clip', '第 3 條'], ['ring', '第 4 條'], ['bus', '第 5 條'], ['late', '第 6 條']]],
+      ['guess', '你的判斷', [['none', '還沒決定'], ...Object.entries(FAULTS).map(([id, [name]]) => [id, name])]],
+    ],
+    compute(v) {
+      const wave = (x) => faultyCurrent(v.wave, x, v.k), q = measureCurrent(wave);
+      const [name, look, next] = FAULTS[v.wave];
+      return {
+        readouts: [
+          ['一週期的平均值', `${f(q.mean * 100, 0)} %`],
+          ['基波落後', `${f(q.lagDeg, 0)} 度`],
+          ['三次諧波', `${f(q.third * 100, 1)} %`],
+          ['高頻小波（21 次）', `${f(q.high * 100, 1)} %`],
+          ['每次過零停住', `${f(q.flatDeg, 0)} 度`],
+        ],
+        status: v.guess === 'none' ? ['idle', '先看形狀：上下一樣嗎？左右對稱嗎？頂部、過零點、整條的時間，哪一個不對？']
+          : v.guess === v.wave ? ['ok', `對了，最可能是「${name}」：${look}。下一步：${next}。`]
+          : ['bad', `不太像。「${FAULTS[v.guess][0]}」的樣子是：${FAULTS[v.guess][1]}。再和這條波形比一次。`],
+        plot: {
+          xLabel: '一個週期（度）', yLabel: '電流（正常峰值 = 1）', x: [0, 360], y: [-1.6, 1.6],
+          series: [
+            { label: '理想的電流', points: range(120, (x) => [360 * x, Math.sin(2 * Math.PI * x)]), tone: 'mute', dashed: true },
+            { label: '量到的電流', points: range(720, (x) => [360 * x, wave(x)]), tone: 'main' },
+          ],
         },
       };
     },

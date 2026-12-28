@@ -246,7 +246,7 @@ try{
         await noOverflow(pp,h.id);
       }
       // The digital and lower volumes load a chapter at a time: the teaser comes from the chapter stub, the card from the loaded chapter.
-      for(const [vol,count] of [['digital',77],['lower',43]]){
+      for(const [vol,count] of [['digital',77],['lower',45]]){
         await go(pp,vol+'.html#home');
         const ls=await pp.evaluate(()=>window.EE_DATA.chapters.flatMap(c=>c.lessons.map(l=>({c:c.id,id:l.id,teaser:l.hook&&l.hook.teaser}))));
         assert.equal(ls.length,count);assert.ok(ls.every(h=>h.teaser),'every '+vol+' lesson stub carries its teaser');

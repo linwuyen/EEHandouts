@@ -3,7 +3,7 @@
 import {
   outputRms, rippleMax, requiredVdc, squareFundamental, deadtimeError, squareHarmonic,
   lcResonance, trackingError, outputImpedance, gridPQ, inverterVoltage, lclResonance,
-  dcLinkRipple, pllGains, quarterDelayPhaseDeg,
+  dcLinkRipple, pllGains, quarterDelayPhaseDeg, busRiseTime,
 } from './model.js';
 
 export const exercises = {
@@ -203,6 +203,54 @@ export const exercises = {
         { text: '角度更不受諧波影響，但相位跳變後要更久才對準', correct: true },
       ],
       explanation: '頻寬低等於濾波強：擾動進不來，真正的變化也跟得慢。選頻寬就是在這兩件事之間取捨。',
+    },
+  ],
+  'inv1-reverse': [
+    {
+      id: 'inv1-reverse-time', type: 'number', unit: 'ms', answer: busRiseTime({ c: 1500e-6, v0: 380, v1: 430, dp: 1200 }) * 1000, tolerance: 0.2,
+      prompt: '直流鏈 <b>1500 µF</b>，平常 <b>380 V</b>，<b>430 V</b> 就保護關機。後級突然送回能量，讓電容每秒多收 <b>1200 J</b>（1200 W）。如果控制完全沒反應，多久會關機？',
+      hint: '電容多存的能量是 ½ × C × (430² − 380²)，再除以功率。',
+      explanation: '½ × 0.0015 × (184900 − 144400) = 30.4 J；30.4 ÷ 1200 = 0.0253 秒，約 25.3 ms。這就是電壓迴路與前饋必須做出反應的期限。',
+    },
+    {
+      id: 'inv1-reverse-brake', type: 'number', unit: 'Ω', answer: 430 * 430 / 1500, tolerance: 1,
+      prompt: '前級只能吸電，所以加一顆煞車電阻，在直流鏈 <b>430 V</b> 時接上去。後級最多送回 <b>1500 W</b>，電阻最大可以是幾歐姆？',
+      hint: '電阻吃掉的功率是 V² ÷ R，至少要等於送回來的功率。',
+      explanation: '430² ÷ 1500 = 123.3 Ω。電阻再大，吃掉的功率就不到 1500 W，直流鏈還是會繼續上升。實際選用還要看它能發熱多久。',
+    },
+    {
+      id: 'inv1-reverse-order', type: 'choice',
+      prompt: '併網前級開機時，為什麼要先鎖相，才打開開關？',
+      options: [
+        { text: '先打開開關會讓電容充電太慢，開機時間變長', correct: false },
+        { text: '沒有角度，橋的電壓對不上電網，電流會瞬間衝高', correct: true },
+        { text: '鎖相會用到很多計算時間，必須在開關動作前做完', correct: false },
+      ],
+      explanation: '電流由橋與電網的電壓差決定，而中間只隔一顆小電感。角度對準了，兩邊電壓幾乎一樣，電流才能從零慢慢加上去。',
+    },
+  ],
+  'inv1-waveform': [
+    {
+      id: 'inv1-waveform-lag', type: 'number', unit: '度', answer: 360 * 60 * 0.7e-3, tolerance: 0.15,
+      prompt: '電網是 <b>60 Hz</b>。示波器上，電流的過零比電壓晚 <b>0.7 ms</b>。電流落後幾度？',
+      hint: '一個週期是 360 度，所以角度 = 360 × 頻率 × 時間差。',
+      explanation: '360 × 60 × 0.0007 = 15.1 度。如果這段延遲是量測濾波造成的，換到 50 Hz 時，同樣的時間只會是 12.6 度。',
+    },
+    {
+      id: 'inv1-waveform-ring', type: 'number', unit: 'Hz', answer: 28 * 50, tolerance: 14,
+      prompt: '電網是 <b>50 Hz</b>。電流上疊著小波，一個週期剛好數到 <b>28</b> 個。小波的頻率是多少？',
+      hint: '一秒有 50 個週期，每個週期有 28 個小波。',
+      explanation: '28 × 50 = 1400 Hz。拿這個數字去和濾波器的共振頻率、電流迴路的穿越頻率比，靠近哪一個，就先查哪一個。',
+    },
+    {
+      id: 'inv1-waveform-test', type: 'choice',
+      prompt: '電流往一邊歪，你懷疑是直流鏈電壓迴路太快。哪一個做法最能確認？',
+      options: [
+        { text: '把電壓迴路頻寬降一半，看三次諧波有沒有跟著變小', correct: true },
+        { text: '同時改電壓迴路、電流迴路與死區，看波形有沒有變好', correct: false },
+        { text: '把示波器的平均功能打開，讓波形看起來比較平滑一些', correct: false },
+      ],
+      explanation: '一次只改一個，而且先說好「如果我猜對了，數字應該怎麼變」。三個一起改，就算變好也不知道是誰的功勞；平均只是把問題藏起來。',
     },
   ],
 };

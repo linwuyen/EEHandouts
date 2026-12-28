@@ -157,6 +157,57 @@ test('PLL: gains, closed-loop gain, quarter-cycle delay and time response', () =
   assert.ok(slow.peakHz < jump.peakHz && jump.peakHz < fast.peakHz, 'higher bandwidth gives a larger frequency spike');
 });
 
+test('controller comparison: P matches the textbook error, PR beats PI only near its centre', () => {
+  const a = m.trackingCompare({ fc: 600, f: 60 });
+  near(a.p.ratio, 1 / Math.sqrt(101), 1e-12);
+  near(a.p.ratio, m.trackingError({ fc: 600, f1: 60 }).errorRatio, 1e-12);
+  near(a.pi.ratio, 1 / Math.hypot(9, 10), 1e-12);            // −1 ÷ (−1 + j10 + 10)
+  near(a.pr.ratio, 1 / Math.hypot(1, 1010), 1e-12);
+  const off = m.trackingCompare({ fc: 600, f: 63 });
+  assert.ok(off.pr.ratio > 5 * a.pr.ratio, 'resonance misses the command');
+  near(m.trackingCompare({ fc: 600, f: 63, f0: 63 }).pr.ratio, 63 / Math.hypot(63, 60600), 1e-12);
+});
+
+test('power reversal: energy balance, feedforward, absorb-only front end', () => {
+  near(m.busRiseTime({ c: 1e-3, v0: 400, v1: 450, dp: 2000 }), 0.010625, 1e-12);
+  const slow = m.reverseRun({ busHz: 4 }), mid = m.reverseRun({ busHz: 16 }), fast = m.reverseRun({ busHz: 40 });
+  assert.ok(slow.trip > 0.010625 && slow.trip < 0.014, 'a slow loop is close to no loop at all: ' + slow.trip);
+  assert.equal(mid.trip, null); assert.equal(fast.trip, null);
+  near(mid.busMax, 439, 1); near(fast.busMax, 419, 1);
+  near(mid.gridP, 998, 2);                                     // 1000 W 減去 0.1 Ω × 4.55² = 2 W
+  near(mid.third, m.thirdFromVoltageLoop({ fc: 16, f: 60 }).third, 0.005);
+  assert.ok(fast.third > 0.15);
+  for (const busHz of [4, 8, 40]) near(m.reverseRun({ busHz, feedforward: true }).busMax, 403.7, 0.5);
+  near(m.reverseRun({ busHz: 8 }).trip, 0.0155, 5e-4);
+  assert.ok(m.reverseRun({ busHz: 40, canReturn: false, feedforward: true }).trip !== null, 'absorb-only always trips');
+  const steady = m.reverseRun({ busHz: 8, before: 1000, after: 1000 });
+  near(steady.gridP, -1002, 2);                                // 取電時 P 為負，多付 2 W 的電阻損失
+  near(steady.busMax - steady.busMin, m.dcLinkRipple({ power: 1000, c: 1e-3, vdc: 400, f: 60 }).pp, 0.5);
+});
+
+test('start-up: charge current, early bypass, unlocked switching, early load', () => {
+  const ok = m.startupRun({}), big = m.startupRun({ rCharge: 100 });
+  assert.ok(ok.chargePeak < 311.13 / 47 && ok.chargePeak > 0.9 * 311.13 / 47, 'resistor limits the current: ' + ok.chargePeak);
+  assert.ok(ok.bypassPeak < 5 && ok.final === 400);
+  assert.ok(big.chargePeak < ok.chargePeak && big.ready > ok.ready, 'a larger resistor charges slower');
+  assert.ok(m.startupRun({ order: 'bypass' }).bypassPeak > 40);
+  near(m.startupRun({ order: 'pll', slipDeg: 60 }).slope / 1000, 103.71, 0.01);   // 311.13 V ÷ 3 mH
+  near(m.startupRun({ order: 'pll', slipDeg: 180 }).slope / 1000, 207.42, 0.01);
+  assert.ok(m.startupRun({ order: 'load' }).low < 1);
+});
+
+test('faulty currents: each cause leaves its own number', () => {
+  const q = (kind, k = 1) => m.measureCurrent((x) => m.faultyCurrent(kind, x, k));
+  const good = q('none');
+  near(good.mean, 0); near(good.lagDeg, 0, 1e-9); near(good.third, 0); near(good.flatDeg, 0);
+  near(q('late').lagDeg, 25, 1e-6); near(q('late').third, 0);
+  near(q('offset').mean, 0.2); near(q('offset').third, 0);
+  near(q('ring').high, 0.1);
+  near(q('bus').third, 0.12 / Math.hypot(1, 0.12), 1e-9);
+  near(q('dead').flatDeg, 2 * Math.asin(0.15) * 180 / Math.PI, 0.2);
+  assert.ok(q('clip').third > 0.05 && q('clip').flatDeg === 0 && q('clip').max < 0.8);
+});
+
 test('exercise answers match hand calculation', () => {
   const answers = Object.fromEntries(Object.values(exercises).flat().filter((e) => e.type === 'number').map((e) => [e.id, e.answer]));
   const hand = {
@@ -177,21 +228,25 @@ test('exercise answers match hand calculation', () => {
     'inv1-dclink-cap': 994.72,          // 1500 ÷ (376.99 × 400 × 10) F → µF
     'inv1-pll-kp': 150.796,             // 2 × 0.8 × 2π × 15
     'inv1-pll-delay': 91.8,             // 90 × 51 ÷ 50
+    'inv1-reverse-time': 25.3125,       // 0.0015 × 40500 ÷ 2400 秒
+    'inv1-reverse-brake': 123.2667,     // 184900 ÷ 1500
+    'inv1-waveform-lag': 15.12,         // 360 × 60 × 0.0007
+    'inv1-waveform-ring': 1400,         // 28 × 50
   };
   assert.deepEqual(Object.keys(answers).sort(), Object.keys(hand).sort(), 'every number exercise is hand-checked');
   for (const [id, value] of Object.entries(hand)) near(answers[id], value, Math.max(Math.abs(value) * 1e-4, 1e-3));
 });
 
 test('labs stay sound across their whole control range', () => {
-  for (const [id, lab] of Object.entries(LABS)) if (lab) assert.deepEqual(sweepLab(lab), [], id);
+  for (const [id, lab] of Object.entries(LABS)) for (const one of [lab].flat()) assert.deepEqual(sweepLab(one), [], id);
   for (const id of FEATURED) assert.ok(LABS[id], 'featured lab exists: ' + id);
   assert.equal(FEATURED.length, 2);
   assert.deepEqual(Object.keys(LABS), Object.keys(exercises), 'labs and exercises list the same lessons in the same order');
 });
 
 test('lab statuses follow the inputs (spot checks at meaningful settings)', () => {
-  const at = (id, over = {}) => {
-    const lab = LABS[id], v = {};
+  const at = (id, over = {}, n = 0) => {
+    const lab = [LABS[id]].flat()[n], v = {};
     for (const [key, , , , , value] of lab.knobs || []) v[key] = value;
     for (const [key, , items] of lab.choices || []) v[key] = items[0][0];
     return lab.compute({ ...v, ...over });
@@ -225,4 +280,22 @@ test('lab statuses follow the inputs (spot checks at meaningful settings)', () =
   assert.equal(at('inv1-pll').status[0], 'ok');
   assert.equal(at('inv1-pll', { pd: 'mult' }).status[0], 'bad');
   assert.equal(at('inv1-pll', { event: 'freq' }).status[0], 'ok');
+  assert.equal(at('inv1-voltage-loop').readouts[0][1], '31.0 V');                // 311.1 ÷ √101
+  assert.equal(at('inv1-voltage-loop').readouts[2][1], '0.3 V');
+  assert.equal(at('inv1-voltage-loop').status[0], 'ok');
+  assert.equal(at('inv1-voltage-loop', { f: 63 }).status[0], 'bad');
+  assert.equal(at('inv1-voltage-loop', { f: 63, f0: 'follow' }).status[0], 'ok');
+  assert.equal(at('inv1-reverse').status[0], 'bad');
+  assert.equal(at('inv1-reverse', { ff: 'on' }).status[0], 'ok');
+  assert.equal(at('inv1-reverse', { ff: 'on', way: 'in' }).status[0], 'bad');
+  assert.equal(at('inv1-reverse', { fc: 40 }).status[0], 'bad');                 // 撐住了，但三次諧波 17%
+  const start = (over) => at('inv1-reverse', over, 1).status[0];
+  assert.equal(start({}), 'ok');
+  assert.equal(start({ order: 'bypass' }), 'bad');
+  assert.equal(start({ order: 'bypass', r: 20 }), 'idle');
+  assert.equal(start({ order: 'pll', deg: 10 }), 'bad');
+  assert.equal(start({ order: 'load' }), 'bad');
+  for (const [wave] of LABS['inv1-waveform'].choices[0][2]) for (const [guess] of LABS['inv1-waveform'].choices[1][2]) {
+    assert.equal(at('inv1-waveform', { wave, guess }).status[0], guess === 'none' ? 'idle' : guess === wave ? 'ok' : 'bad', wave + ' / ' + guess);
+  }
 });
